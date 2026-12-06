@@ -1,0 +1,593 @@
+==================
+A return statement ends before a line break
+==================
+function f() { return
+x; }
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (return_statement)
+      (expression_statement
+        expression: (identifier)))))
+
+==================
+Script and module declarations share the same root
+==================
+const x = 1;
+export const y = 2;
+
+---
+
+(source_file
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (number
+        (decimal_digits))))
+  (export_declaration
+    declaration: (lexical_declaration
+      (variable_declarator
+        name: (identifier)
+        value: (number
+          (decimal_digits))))))
+
+==================
+Top-level await has a parenthesized operand
+==================
+await(value);
+
+---
+
+(source_file
+  (expression_statement
+    expression: (await_expression
+      argument: (parenthesized_expression
+        (identifier)))))
+
+==================
+Private membership tests and non-null assignments retain their operands
+==================
+#slot in item;
+value! = next;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (binary_expression
+      left: (private_identifier)
+      right: (identifier)))
+  (expression_statement
+    expression: (assignment_expression
+      left: (non_null_expression
+        expression: (identifier))
+      right: (identifier))))
+
+==================
+For-of retains a resource binding and its written type
+==================
+for (await using handle: Resource of resources) handle;
+
+---
+
+(source_file
+  (for_of_statement
+    left: (identifier)
+    type: (type_annotation
+      (type_identifier))
+    right: (identifier)
+    body: (expression_statement
+      expression: (identifier))))
+
+==================
+New expressions own anonymous class and function constructors
+==================
+new class {}();
+new function() {}();
+
+---
+
+(source_file
+  (expression_statement
+    expression: (new_expression
+      constructor: (class_expression
+        body: (class_body))
+      arguments: (arguments)))
+  (expression_statement
+    expression: (new_expression
+      constructor: (function_expression
+        parameters: (formal_parameters)
+        body: (statement_block))
+      arguments: (arguments))))
+
+==================
+A parenthesized membership test is a classic for initializer
+==================
+for (let seen = (key in obj); seen; seen--) {}
+
+---
+
+(source_file
+  (for_statement
+    (lexical_declaration
+      (variable_declarator
+        name: (identifier)
+        value: (parenthesized_expression
+          (binary_expression left: (identifier) right: (identifier)))))
+    condition: (identifier)
+    increment: (update_expression argument: (identifier))
+    body: (statement_block)))
+
+==================
+A line break cannot replace a semicolon in a classic for header
+:error
+==================
+for (let i = 0
+i < n; i++) {}
+
+---
+
+==================
+An initializer array element inherits the restriction on unparenthesized in
+:error
+==================
+for (let i = [key in obj];;) {}
+
+---
+
+==================
+A comma expression as a for-of source requires parentheses
+:error
+==================
+for (const entry of a, b) {}
+
+---
+
+==================
+Destructuring assignment accepts a member target with a default
+==================
+({ key: obj.slot = 0 } = src);
+
+---
+
+(source_file
+  (expression_statement
+    expression: (parenthesized_expression
+      (assignment_expression
+        left: (assignment_object_pattern
+          (assignment_pair
+            name: (identifier)
+            value: (assignment_default
+              left: (member_expression object: (identifier) property: (identifier))
+              right: (number (decimal_digits)))))
+        right: (identifier)))))
+
+==================
+Unparenthesized logical disjunction cannot be a coalescing operand
+:error
+==================
+v ?? a || b;
+
+---
+
+==================
+A unary expression cannot be the unparenthesized base of a power
+:error
+==================
+-v ** x;
+
+---
+
+==================
+A newline ends a statement before as, satisfies or a prefix exclamation
+==================
+x
+as;
+x
+satisfies;
+x
+!y;
+
+---
+
+(source_file
+  (expression_statement expression: (identifier))
+  (expression_statement expression: (identifier))
+  (expression_statement expression: (identifier))
+  (expression_statement expression: (identifier))
+  (expression_statement expression: (identifier))
+  (expression_statement expression: (unary_expression argument: (identifier))))
+
+==================
+Only simple assignment reinterprets a literal as a destructuring pattern
+==================
+[a] = src;
+[a] ||= src;
+getTarget() = src;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (assignment_expression
+      left: (assignment_array_pattern (identifier))
+      right: (identifier)))
+  (expression_statement
+    expression: (assignment_expression
+      left: (array (identifier))
+      right: (identifier)))
+  (expression_statement
+    expression: (assignment_expression
+      left: (call_expression function: (identifier) arguments: (arguments))
+      right: (identifier))))
+
+==================
+A declared binding may use a membership test as its array default in a loop
+==================
+for (let [x = k in obj] of values) {}
+
+---
+
+(source_file
+  (for_of_statement
+    left: (array_pattern
+      (assignment_pattern
+        left: (identifier)
+        right: (binary_expression left: (identifier) right: (identifier))))
+    right: (identifier)
+    body: (statement_block)))
+
+==================
+An array assignment target keeps the for header restriction on in
+:error
+==================
+for ([x = k in obj] of values) {}
+
+---
+
+==================
+A function body may open on the line after its parameters
+==================
+function f()
+{}
+const g = function ()
+{};
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (function_expression
+        parameters: (formal_parameters)
+        body: (statement_block)))))
+
+==================
+A let declaration may continue after a line break
+==================
+let
+x = 1;
+let
+[y] = z;
+let
+{w} = z;
+
+---
+
+(source_file
+  (lexical_declaration
+    (variable_declarator name: (identifier) value: (number (decimal_digits))))
+  (lexical_declaration
+    (variable_declarator name: (array_pattern (identifier)) value: (identifier)))
+  (lexical_declaration
+    (variable_declarator name: (object_pattern (identifier)) value: (identifier))))
+
+==================
+A contextual keyword before a reserved word or line break starts an expression
+==================
+type in x;
+using in x;
+await using
+x = y;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (binary_expression left: (identifier) right: (identifier)))
+  (expression_statement
+    expression: (binary_expression left: (identifier) right: (identifier)))
+  (expression_statement expression: (await_expression argument: (identifier)))
+  (expression_statement
+    expression: (assignment_expression left: (identifier) right: (identifier))))
+
+==================
+A for-of using declaration requires a binding name after using
+==================
+for (using of x);
+for (using x of y);
+for (await using of of z);
+for (using.x of y);
+for (using in x);
+for (using;;);
+
+---
+
+(source_file
+  (for_of_statement left: (identifier) right: (identifier) body: (empty_statement))
+  (for_of_statement left: (identifier) right: (identifier) body: (empty_statement))
+  (for_of_statement left: (identifier) right: (identifier) body: (empty_statement))
+  (for_of_statement
+    left: (member_expression object: (identifier) property: (identifier))
+    right: (identifier)
+    body: (empty_statement))
+  (for_in_statement left: (identifier) right: (identifier) body: (empty_statement))
+  (for_statement initializer: (identifier) body: (empty_statement)))
+
+==================
+A plain using cannot declare a binding named of in a for-of head
+:error
+==================
+for (using of of x);
+
+---
+
+==================
+An async arrow parameter may be named as or satisfies
+==================
+async as => 1;
+x = async satisfies => 2;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (arrow_function
+      parameters: (identifier)
+      body: (number (decimal_digits))))
+  (expression_statement
+    expression: (assignment_expression
+      left: (identifier)
+      right: (arrow_function parameters: (identifier) body: (number (decimal_digits))))))
+
+==================
+An async arrow may take a parameter named of
+==================
+for (async of => of; ; ) {}
+f(async of => 1);
+async function g() {
+  for await (async of x);
+}
+
+---
+
+(source_file
+  (for_statement
+    initializer: (arrow_function parameters: (identifier) body: (identifier))
+    body: (statement_block))
+  (expression_statement
+    expression: (call_expression
+      function: (identifier)
+      arguments: (arguments
+        (arrow_function parameters: (identifier) body: (number (decimal_digits))))))
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (for_of_statement left: (identifier) right: (identifier) body: (empty_statement)))))
+
+==================
+A for-of head without await cannot start with async of
+:error
+==================
+for (async of x);
+
+---
+
+==================
+A type assertion is a destructuring or iteration target
+==================
+[x as T, ...y as U] = z;
+({ k: <T>v, ...w satisfies U } = z);
+for (u as T of z);
+
+---
+
+(source_file
+  (expression_statement
+    expression: (assignment_expression
+      left: (assignment_array_pattern
+        (as_expression expression: (identifier) type: (type_identifier))
+        (assignment_rest
+          argument: (as_expression expression: (identifier) type: (type_identifier))))
+      right: (identifier)))
+  (expression_statement
+    expression: (parenthesized_expression
+      (assignment_expression
+        left: (assignment_object_pattern
+          (assignment_pair
+            name: (identifier)
+            value: (type_assertion type: (type_identifier) expression: (identifier)))
+          (assignment_rest
+            argument: (satisfies_expression
+              expression: (identifier)
+              type: (type_identifier))))
+        right: (identifier))))
+  (for_of_statement
+    left: (as_expression expression: (identifier) type: (type_identifier))
+    right: (identifier)
+    body: (empty_statement)))
+
+==================
+A type assertion target cannot take a default value
+:error
+==================
+[x as T = 1] = y;
+
+---
+
+==================
+Destructuring and iteration targets keep unassignable expressions
+==================
+[f(), this] = y;
+({ k: new C() } = y);
+for (g() of y);
+for (1 in y);
+
+---
+
+(source_file
+  (expression_statement
+    expression: (assignment_expression
+      left: (assignment_array_pattern
+        (call_expression function: (identifier) arguments: (arguments))
+        (this))
+      right: (identifier)))
+  (expression_statement
+    expression: (parenthesized_expression
+      (assignment_expression
+        left: (assignment_object_pattern
+          (assignment_pair
+            name: (identifier)
+            value: (new_expression constructor: (identifier) arguments: (arguments))))
+        right: (identifier))))
+  (for_of_statement
+    left: (call_expression function: (identifier) arguments: (arguments))
+    right: (identifier)
+    body: (empty_statement))
+  (for_in_statement
+    left: (number (decimal_digits))
+    right: (identifier)
+    body: (empty_statement)))
+
+==================
+A nested pattern with a default remains a pattern
+==================
+[[a] = 1, { b } = {}] = y;
+x = [[c] = 1];
+
+---
+
+(source_file
+  (expression_statement
+    expression: (assignment_expression
+      left: (assignment_array_pattern
+        (assignment_default
+          left: (assignment_array_pattern (identifier))
+          right: (number (decimal_digits)))
+        (assignment_default
+          left: (assignment_object_pattern (identifier))
+          right: (object)))
+      right: (identifier)))
+  (expression_statement
+    expression: (assignment_expression
+      left: (identifier)
+      right: (array
+        (assignment_expression
+          left: (assignment_array_pattern (identifier))
+          right: (number (decimal_digits)))))))
+
+==================
+A shorthand property cannot reference await in an async function
+:error
+==================
+async function f() {
+  x = { await };
+}
+
+---
+
+==================
+A shorthand binding may name await or yield
+==================
+async function f() {
+  let { await } = x;
+}
+function* g() {
+  let { yield = 1 } = x;
+}
+import { await } from "m";
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (lexical_declaration
+        (variable_declarator name: (object_pattern (identifier)) value: (identifier)))))
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (lexical_declaration
+        (variable_declarator
+          name: (object_pattern
+            (assignment_pattern left: (identifier) right: (number (decimal_digits))))
+          value: (identifier)))))
+  (import_declaration
+    clause: (import_clause (named_imports (import_specifier name: (identifier))))
+    source: (string (string_content))))
+
+==================
+An object binding shorthand cannot have a computed name
+:error
+==================
+let { [key] = 1 } = x;
+
+---
+
+==================
+An object binding rest binds only an identifier
+:error
+==================
+let { ...[a] } = x;
+
+---
+
+==================
+An object binding rest cannot take a trailing comma
+:error
+==================
+let { ...rest, } = x;
+
+---
+
+==================
+An escaped await cannot name a value where the word is a keyword
+:error
+==================
+async function f() { \u0061wait; }
+
+---
+
+==================
+An escaped await names a property or a value outside an async function
+==================
+async function f() { x.\u0061wait; }
+function g() { \u0061wait; }
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (expression_statement
+        expression: (member_expression object: (identifier) property: (identifier)))))
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block (expression_statement expression: (identifier)))))

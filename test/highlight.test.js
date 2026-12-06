@@ -1,0 +1,171 @@
+import assert from "node:assert/strict";
+import {
+  mkdirSync,
+  mkdtempDisposableSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { root, run } from "./support/build.js";
+
+test("the CLI selects TypeScript for .ts and highlights type, value and contextual keyword roles", () => {
+  using scratch = mkdtempDisposableSync(
+    join(tmpdir(), "typescript-highlight-"),
+  );
+  const grammars = join(scratch.path, "parsers");
+  mkdirSync(grammars);
+  symlinkSync(root, join(grammars, "tree-sitter-typescript"), "junction");
+  const names = Object.keys(
+    JSON.parse(readFileSync(join(root, ".tsqueryrc.json"), "utf8"))
+      .valid_captures.highlights,
+  );
+  const config = join(scratch.path, "config.json");
+  writeFileSync(
+    config,
+    JSON.stringify({
+      "parser-directories": [grammars],
+      theme: Object.fromEntries(names.map((name, index) => [name, index + 17])),
+    }),
+  );
+  const captures = join(scratch.path, "captures.txt");
+  writeFileSync(captures, `${names.join("\n")}\n`);
+  const path = join(scratch.path, "example.ts");
+  const segments = [
+    ["import", "keyword.import"],
+    [" "],
+    ["{", "punctuation.bracket"],
+    ["type", "keyword.import"],
+    [" "],
+    ["A", "variable"],
+    ["}", "punctuation.bracket"],
+    [" "],
+    ["from", "keyword.import"],
+    [" "],
+    ['"', "punctuation.delimiter"],
+    ["m", "string"],
+    ['"', "punctuation.delimiter"],
+    [";", "punctuation.delimiter"],
+    ["\n"],
+    ["import", "keyword.import"],
+    [" "],
+    ["defer", "keyword.import"],
+    [" "],
+    ["*", "operator"],
+    [" "],
+    ["as", "keyword.import"],
+    [" "],
+    ["tools", "module"],
+    [" "],
+    ["from", "keyword.import"],
+    [" "],
+    ['"', "punctuation.delimiter"],
+    ["m", "string"],
+    ['"', "punctuation.delimiter"],
+    [";", "punctuation.delimiter"],
+    ["\n"],
+    ["type", "keyword.type"],
+    [" "],
+    ["Box", "type.definition"],
+    ["<", "punctuation.bracket"],
+    ["T", "type.definition"],
+    [">", "punctuation.bracket"],
+    [" "],
+    ["=", "operator"],
+    [" "],
+    ["T", "type"],
+    [";", "punctuation.delimiter"],
+    ["\n"],
+    ["const", "keyword"],
+    [" "],
+    ["type", "variable"],
+    [":", "punctuation.delimiter"],
+    [" "],
+    ["Box", "type"],
+    ["<", "punctuation.bracket"],
+    ["number", "type.builtin"],
+    [">", "punctuation.bracket"],
+    [" "],
+    ["=", "operator"],
+    [" "],
+    ["value", "variable"],
+    [";", "punctuation.delimiter"],
+    ["\n"],
+    ["type", "keyword.type"],
+    [" "],
+    ["Chosen", "type.definition"],
+    [" "],
+    ["=", "operator"],
+    [" "],
+    ["typeof", "keyword.operator"],
+    [" "],
+    ["ns", "variable"],
+    [".", "punctuation.delimiter"],
+    ["value", "variable.member"],
+    [";", "punctuation.delimiter"],
+    ["\n"],
+    ["(", "punctuation.bracket"],
+    ["{", "punctuation.bracket"],
+    ["key", "property"],
+    [":", "punctuation.delimiter"],
+    [" "],
+    ["obj", "variable"],
+    [".", "punctuation.delimiter"],
+    ["slot", "variable.member"],
+    ["}", "punctuation.bracket"],
+    [" "],
+    ["=", "operator"],
+    [" "],
+    ["src", "variable"],
+    [")", "punctuation.bracket"],
+    [";", "punctuation.delimiter"],
+  ];
+  const source = segments.map(([text]) => text).join("");
+  writeFileSync(path, source);
+  const html = run(
+    process.execPath,
+    [
+      join(root, "scripts/tree-sitter.js"),
+      "highlight",
+      "--check",
+      "--captures-path",
+      captures,
+      "--config-path",
+      config,
+      "--html",
+      "--layout",
+      "fragment",
+      "--style",
+      "classes",
+      path,
+    ],
+    scratch.path,
+  );
+  const start = html.indexOf("<pre><code>");
+  const end = html.indexOf("</code></pre>", start);
+  assert.ok(start >= 0 && end >= start, html);
+  const code = html.slice(start + "<pre><code>".length, end);
+  const classes = [];
+  const actual = [];
+  for (const part of code.matchAll(
+    /<span class='([^']*)'>|<[/]span>|([^<]+)/g,
+  )) {
+    if (part[1] !== undefined) classes.push(part[1].replaceAll(" ", "."));
+    else if (part[0] === "</span>") classes.pop();
+    else {
+      const text = part[2]
+        .replaceAll("&lt;", "<")
+        .replaceAll("&gt;", ">")
+        .replaceAll("&quot;", '"');
+      for (const char of text) actual.push([char, classes.at(-1)]);
+    }
+  }
+  assert.deepEqual(
+    actual,
+    segments.flatMap(([text, capture]) =>
+      [...text].map((char) => [char, capture]),
+    ),
+  );
+});

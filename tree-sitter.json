@@ -1,0 +1,35 @@
+{
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
+  "grammars": [
+    {
+      "name": "typescript",
+      "title": "TypeScript",
+      "scope": "source.ts",
+      "path": ".",
+      "file-types": ["ts"],
+      "highlights": "queries/highlights.scm",
+      "external-files": [
+        "src/tokens.h",
+        "unicode/identifiers.js",
+        "unicode/properties.json",
+        "unicode/ranges.js"
+      ]
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "MIT",
+    "description": "Tree-sitter grammar for TypeScript.",
+    "links": {
+      "repository": "https://github.com/konomanoasa/tree-sitter-typescript"
+    }
+  },
+  "bindings": {
+    "c": false,
+    "go": false,
+    "node": true,
+    "python": true,
+    "rust": true,
+    "swift": false
+  }
+}

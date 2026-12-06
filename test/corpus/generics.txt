@@ -1,0 +1,359 @@
+==================
+A call owns its explicit type arguments
+==================
+f<T>(x);
+
+---
+
+(source_file
+  (expression_statement
+    expression: (call_expression
+      function: (identifier)
+      type_arguments: (type_arguments
+        (type_identifier))
+      arguments: (arguments
+        (identifier)))))
+
+==================
+Nested generic types close independently
+==================
+type X = F<G<T>>;
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (generic_type
+      name: (type_identifier)
+      type_arguments: (type_arguments
+        (generic_type
+          name: (type_identifier)
+          type_arguments: (type_arguments
+            (type_identifier)))))))
+
+==================
+Comparison and shift keep their expression operands
+==================
+a < b; a >> b;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (binary_expression
+      left: (identifier)
+      right: (identifier)))
+  (expression_statement
+    expression: (binary_expression
+      left: (identifier)
+      right: (identifier))))
+
+==================
+A generic arrow binds a type parameter and a typed parameter
+==================
+const f = <T>(x: T) => x;
+
+---
+
+(source_file
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (arrow_function
+        type_parameters: (type_parameters
+          (type_parameter
+            name: (type_identifier)))
+        parameters: (formal_parameters
+          (typed_parameter
+            name: (identifier)
+            type: (type_annotation
+              (type_identifier))))
+        body: (identifier)))))
+
+==================
+Assertions and satisfies preserve their types and expressions
+==================
+<T>x; x as T; x satisfies T; x!;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (type_assertion
+      type: (type_identifier)
+      expression: (identifier)))
+  (expression_statement
+    expression: (as_expression
+      expression: (identifier)
+      type: (type_identifier)))
+  (expression_statement
+    expression: (satisfies_expression
+      expression: (identifier)
+      type: (type_identifier)))
+  (expression_statement
+    expression: (non_null_expression
+      expression: (identifier))))
+
+==================
+A sign after angle brackets belongs to the comparison operand
+==================
+f<T> + x;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (binary_expression
+      left: (binary_expression
+        left: (identifier)
+        right: (identifier))
+      right: (unary_expression
+        argument: (identifier)))))
+
+==================
+An unparenthesized instantiation cannot precede dot access
+:error
+==================
+f<T>.field;
+
+---
+
+==================
+Constructors and tags own their type arguments before further calls
+==================
+new ns.C<T>(x).m();
+new C<T>;
+tag<T>`ok`;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (call_expression
+      function: (member_expression
+        object: (new_expression
+          constructor: (member_expression
+            object: (identifier)
+            property: (identifier))
+          type_arguments: (type_arguments (type_identifier))
+          arguments: (arguments (identifier)))
+        property: (identifier))
+      arguments: (arguments)))
+  (expression_statement
+    expression: (new_expression
+      constructor: (identifier)
+      type_arguments: (type_arguments (type_identifier))))
+  (expression_statement
+    expression: (tagged_template
+      tag: (identifier)
+      type_arguments: (type_arguments (type_identifier))
+      template: (template_string (template_content)))))
+
+==================
+A call may start its type arguments on the next line
+==================
+f
+<T>(x);
+
+---
+
+(source_file
+  (expression_statement
+    expression: (call_expression
+      function: (identifier)
+      type_arguments: (type_arguments (type_identifier))
+      arguments: (arguments (identifier)))))
+
+==================
+An optional property chain cannot be the constructor of new
+:error
+==================
+new C?.member();
+
+---
+
+==================
+An unparenthesized instantiation cannot precede optional dot access
+:error
+==================
+f<T>?.field;
+
+---
+
+==================
+Two adjacent opening angles can introduce a function type argument
+==================
+f<<T>(x: T) => T>(v);
+
+---
+
+(source_file
+  (expression_statement
+    expression: (call_expression
+      function: (identifier)
+      type_arguments: (type_arguments
+        (function_type
+          type_parameters: (type_parameters (type_parameter name: (type_identifier)))
+          parameters: (formal_parameters
+            (typed_parameter name: (identifier) type: (type_annotation (type_identifier))))
+          return_type: (type_identifier)))
+      arguments: (arguments (identifier)))))
+
+==================
+Adjacent angles shift before a comparison and separated angles allow an assertion
+==================
+a<<b>c;
+a < <T>x;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (binary_expression
+      left: (binary_expression left: (identifier) right: (identifier))
+      right: (identifier)))
+  (expression_statement
+    expression: (binary_expression
+      left: (identifier)
+      right: (type_assertion type: (type_identifier) expression: (identifier)))))
+
+==================
+An adjacent equals sign completes a comparison after an apparent type argument
+==================
+f<T>=x;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (binary_expression
+      left: (binary_expression left: (identifier) right: (identifier))
+      right: (identifier))))
+
+==================
+Type arguments end an instantiation before a new line or a compound operator
+==================
+f<T>
+++x;
+f<T> += x;
+f<T> <= x;
+f<T> != x;
+f<T>?.5:1;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (instantiation_expression
+      expression: (identifier)
+      type_arguments: (type_arguments (type_identifier))))
+  (expression_statement expression: (update_expression argument: (identifier)))
+  (expression_statement
+    expression: (assignment_expression
+      left: (instantiation_expression
+        expression: (identifier)
+        type_arguments: (type_arguments (type_identifier)))
+      right: (identifier)))
+  (expression_statement
+    expression: (binary_expression
+      left: (instantiation_expression
+        expression: (identifier)
+        type_arguments: (type_arguments (type_identifier)))
+      right: (identifier)))
+  (expression_statement
+    expression: (binary_expression
+      left: (instantiation_expression
+        expression: (identifier)
+        type_arguments: (type_arguments (type_identifier)))
+      right: (identifier)))
+  (expression_statement
+    expression: (conditional_expression
+      condition: (instantiation_expression
+        expression: (identifier)
+        type_arguments: (type_arguments (type_identifier)))
+      consequence: (number (decimal_digits))
+      alternative: (number (decimal_digits)))))
+
+==================
+A division assignment on the same line cannot follow type arguments
+:error
+==================
+f<T> /= x;
+
+---
+
+==================
+A template on the next line cannot tag an optional chain
+:error
+==================
+a?.b
+`t`;
+
+---
+
+==================
+An access after a non-null assertion continues an optional chain
+:error
+==================
+a?.b!.c`t`;
+
+---
+
+==================
+A non-null assertion closes an optional chain for a tag
+==================
+a?.b!`t`;
+(a?.b)`t`;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (tagged_template
+      tag: (non_null_expression
+        expression: (member_expression object: (identifier) property: (identifier)))
+      template: (template_string (template_content))))
+  (expression_statement
+    expression: (tagged_template
+      tag: (parenthesized_expression
+        (member_expression object: (identifier) property: (identifier)))
+      template: (template_string (template_content)))))
+
+==================
+Nested generic type arguments end an expression before a line break
+==================
+f<A<B>, C>
+x;
+g<typeof a<B>, C>
+y;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (instantiation_expression
+      expression: (identifier)
+      type_arguments: (type_arguments
+        (generic_type
+          name: (type_identifier)
+          type_arguments: (type_arguments (type_identifier)))
+        (type_identifier))))
+  (expression_statement expression: (identifier))
+  (expression_statement
+    expression: (instantiation_expression
+      expression: (identifier)
+      type_arguments: (type_arguments
+        (type_query
+          name: (identifier)
+          type_arguments: (type_arguments (type_identifier)))
+        (type_identifier))))
+  (expression_statement expression: (identifier)))
+
+==================
+A type assertion cannot open with a shift operator
+:error
+==================
+<<T>(x: T) => T>x;
+
+---

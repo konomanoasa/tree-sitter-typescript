@@ -1,0 +1,127 @@
+==================
+Only the first import specifier has a type modifier
+==================
+import { type T, x } from "m";
+
+---
+
+(source_file
+  (import_declaration
+    clause: (import_clause
+      (named_imports
+        (import_specifier
+          name: (identifier))
+        (import_specifier
+          name: (identifier))))
+    source: (string
+      (string_content))))
+
+==================
+An import alias owns its external module reference
+==================
+import io = require("io");
+export = io;
+
+---
+
+(source_file
+  (import_alias_declaration
+    name: (identifier)
+    value: (external_module_reference
+      source: (string
+        (string_content))))
+  (export_declaration
+    value: (identifier)))
+
+==================
+A contextual type name can have an import alias
+==================
+import { type as label } from "m";
+
+---
+
+(source_file
+  (import_declaration
+    clause: (import_clause
+      (named_imports
+        (import_specifier
+          name: (identifier)
+          alias: (identifier))))
+    source: (string
+      (string_content))))
+
+==================
+Deferred imports keep their namespace or source expression
+==================
+import defer * as tools from "m";
+import.defer(path);
+
+---
+
+(source_file
+  (import_declaration
+    clause: (namespace_import
+      alias: (identifier))
+    source: (string
+      (string_content)))
+  (expression_statement
+    expression: (import_call
+      source: (identifier))))
+
+==================
+A deferred static import requires a namespace
+:error
+==================
+import defer {value} from "m";
+
+---
+
+==================
+An import alias requires an identifier after the dot
+:error
+==================
+import Value = Api.default;
+
+---
+
+==================
+A default interface declaration requires a name
+:error
+==================
+export default interface {}
+
+---
+
+==================
+A global augmentation in an ambient module needs no declare keyword
+==================
+declare module "m" { global { interface Window {} } }
+
+---
+
+(source_file
+  (ambient_declaration
+    declaration: (namespace_declaration
+      name: (string (string_content))
+      body: (namespace_body
+        (global_declaration
+          body: (namespace_body
+            (interface_declaration name: (type_identifier) body: (object_type))))))))
+
+==================
+A namespace path accepts reserved words and an import alias may start with require
+==================
+namespace N.break {}
+import x = require.y;
+import y = require;
+
+---
+
+(source_file
+  (namespace_declaration
+    name: (nested_type_identifier module: (type_identifier) name: (type_identifier))
+    body: (namespace_body))
+  (import_alias_declaration
+    name: (identifier)
+    value: (nested_type_identifier module: (type_identifier) name: (type_identifier)))
+  (import_alias_declaration name: (identifier) value: (type_identifier)))

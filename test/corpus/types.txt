@@ -1,0 +1,561 @@
+==================
+A conditional type owns its constraint and both branches
+==================
+type R<T> = T extends { value: infer U } ? U[] : never;
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    value: (conditional_type
+      check: (type_identifier)
+      extends: (object_type
+        (property_signature
+          name: (identifier)
+          type: (type_annotation
+            (infer_type
+              name: (type_identifier)))))
+      consequence: (array_type
+        element: (type_identifier))
+      alternative: (predefined_type))))
+
+==================
+An ambient function signature owns no implementation body
+==================
+declare function f<T>(x: T): T;
+
+---
+
+(source_file
+  (ambient_declaration
+    declaration: (function_declaration
+      name: (identifier)
+      type_parameters: (type_parameters
+        (type_parameter
+          name: (type_identifier)))
+      parameters: (formal_parameters
+        (typed_parameter
+          name: (identifier)
+          type: (type_annotation
+            (type_identifier))))
+      return_type: (type_annotation
+        (type_identifier)))))
+
+==================
+A malformed conditional type requires an alternative
+:error
+==================
+type R<T> = T extends number ? T;
+
+---
+
+==================
+A mapped type remaps keys and indexes the source
+==================
+type Mirror<T> = { [K in keyof T as K]: T[K] };
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    value: (mapped_type
+      name: (type_identifier)
+      source: (type_operator
+        type: (type_identifier))
+      alias: (type_identifier)
+      type: (type_annotation
+        (indexed_access_type
+          object: (type_identifier)
+          index: (type_identifier))))))
+
+==================
+An interface member owns its optional type annotation
+==================
+interface I { readonly name?: string }
+
+---
+
+(source_file
+  (interface_declaration
+    name: (type_identifier)
+    body: (object_type
+      (property_signature
+        name: (identifier)
+        type: (type_annotation
+          (predefined_type))))))
+
+==================
+A type query refers to the value side of a qualified name
+==================
+type Chosen = typeof ns.value;
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (type_query
+      name: (member_expression
+        object: (identifier)
+        property: (identifier)))))
+
+==================
+A type reference can select the default export of an import
+==================
+type Entry = import("m").default;
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (nested_type_identifier
+      module: (import_type
+        source: (string
+          (string_content)))
+      name: (type_identifier))))
+
+==================
+An index signature and a generic call signature begin on their own lines
+==================
+interface I {
+  value: T
+  [key: string]: T
+  <U>(x: U): U
+}
+
+---
+
+(source_file
+  (interface_declaration
+    name: (type_identifier)
+    body: (object_type
+      (property_signature
+        name: (identifier)
+        type: (type_annotation (type_identifier)))
+      (index_signature
+        name: (identifier)
+        index: (type_annotation (predefined_type))
+        type: (type_annotation (type_identifier)))
+      (call_signature
+        type_parameters: (type_parameters (type_parameter name: (type_identifier)))
+        parameters: (formal_parameters
+          (typed_parameter name: (identifier) type: (type_annotation (type_identifier))))
+        return_type: (type_annotation (type_identifier))))))
+
+==================
+Conditional and inferred constraints each belong to their own type
+==================
+type A = infer U extends string ? U : never;
+type B = T extends infer U extends string ? U : never;
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (conditional_type
+      check: (infer_type name: (type_identifier))
+      extends: (predefined_type)
+      consequence: (type_identifier)
+      alternative: (predefined_type)))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (conditional_type
+      check: (type_identifier)
+      extends: (infer_type name: (type_identifier) constraint: (predefined_type))
+      consequence: (type_identifier)
+      alternative: (predefined_type))))
+
+==================
+A function type in a union operand requires parentheses
+:error
+==================
+type Result = A | () => B;
+
+---
+
+==================
+A mapped type may begin with readonly or end with a semicolon
+==================
+type A = { readonly [K in T]: U };
+type B = { [K in T]: U; };
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (mapped_type
+      name: (type_identifier)
+      source: (type_identifier)
+      type: (type_annotation (type_identifier))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (mapped_type
+      name: (type_identifier)
+      source: (type_identifier)
+      type: (type_annotation (type_identifier)))))
+
+==================
+A get keyword in a type member may precede its name on the next line
+==================
+interface I {
+  get
+  value(): T
+}
+
+---
+
+(source_file
+  (interface_declaration
+    name: (type_identifier)
+    body: (object_type
+      (method_signature
+        name: (identifier)
+        parameters: (formal_parameters)
+        return_type: (type_annotation (type_identifier))))))
+
+==================
+A readonly type operator and a readonly parameter share a parenthesized start
+==================
+type A = (readonly string[]);
+type B = (readonly x: T) => void;
+type C = (keyof: T, unique?: U) => void;
+type D = (readonly: unknown) => readonly is T;
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (parenthesized_type
+      (type_operator type: (array_type element: (predefined_type)))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (function_type
+      parameters: (formal_parameters
+        (parameter_property
+          name: (identifier)
+          type: (type_annotation (type_identifier))))
+      return_type: (predefined_type)))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (function_type
+      parameters: (formal_parameters
+        (typed_parameter name: (identifier) type: (type_annotation (type_identifier)))
+        (typed_parameter name: (identifier) type: (type_annotation (type_identifier))))
+      return_type: (predefined_type)))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (function_type
+      parameters: (formal_parameters
+        (typed_parameter name: (identifier) type: (type_annotation (predefined_type))))
+      return_type: (type_predicate parameter: (identifier) type: (type_identifier)))))
+
+==================
+A readonly parameter in a function type requires its name on the same line
+:error
+==================
+type F = (readonly
+x: T) => void;
+
+---
+
+==================
+A predefined type keyword can begin a qualified type name
+==================
+let a: any.T;
+let b: string.T<U>;
+let c: abstract;
+let d: abstract
+new () => T;
+class C implements string<T>, any {}
+
+---
+
+(source_file
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (nested_type_identifier module: (type_identifier) name: (type_identifier)))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (generic_type
+          name: (nested_type_identifier
+            module: (type_identifier)
+            name: (type_identifier))
+          type_arguments: (type_arguments (type_identifier))))))
+  (lexical_declaration
+    (variable_declarator name: (identifier) type: (type_annotation (type_identifier))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (constructor_type
+          parameters: (formal_parameters)
+          return_type: (type_identifier)))))
+  (class_declaration
+    name: (identifier)
+    implements: (generic_type
+      name: (type_identifier)
+      type_arguments: (type_arguments (type_identifier)))
+    implements: (type_identifier)
+    body: (class_body)))
+
+==================
+The intrinsic keyword is the whole value of a type alias
+==================
+type A = intrinsic;
+type B = intrinsic.T;
+let c: intrinsic<T>;
+
+---
+
+(source_file
+  (type_alias_declaration name: (type_identifier) value: (predefined_type))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (nested_type_identifier module: (type_identifier) name: (type_identifier)))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (generic_type
+          name: (type_identifier)
+          type_arguments: (type_arguments (type_identifier)))))))
+
+==================
+An intrinsic type alias value cannot continue
+:error
+==================
+type X = intrinsic | A;
+
+---
+
+==================
+A type parameter modifier precedes a name on the same line
+==================
+type A<out> = 1;
+type B<out out, in C> = 1;
+const f = <out>x;
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    type_parameters: (type_parameters (type_parameter name: (type_identifier)))
+    value: (literal_type (number (decimal_digits))))
+  (type_alias_declaration
+    name: (type_identifier)
+    type_parameters: (type_parameters
+      (type_parameter name: (type_identifier))
+      (type_parameter name: (type_identifier)))
+    value: (literal_type (number (decimal_digits))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (type_assertion type: (type_identifier) expression: (identifier)))))
+
+==================
+A type parameter modifier requires its name on the same line
+:error
+==================
+type T<in
+U> = 1;
+
+---
+
+==================
+An asserts keyword starts a predicate only before a same-line parameter
+==================
+function f(): asserts is T {}
+function g(x): asserts x
+is T {}
+function h(): asserts {}
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    return_type: (type_annotation
+      (type_predicate parameter: (identifier) type: (type_identifier)))
+    body: (statement_block))
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters (identifier))
+    return_type: (type_annotation
+      (asserts_predicate parameter: (identifier) type: (type_identifier)))
+    body: (statement_block))
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    return_type: (type_annotation (type_identifier))
+    body: (statement_block)))
+
+==================
+An asserts predicate requires its parameter on the same line
+:error
+==================
+function f(): asserts
+x {}
+
+---
+
+==================
+A type predicate requires is on the same line as its parameter
+:error
+==================
+function f(cb: (x) => x
+is T) {}
+
+---
+
+==================
+A function type may take an object pattern with one property
+==================
+type F = ({ a }: T) => U;
+type G = ({ a: b }) => U;
+type H = ({ a });
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (function_type
+      parameters: (formal_parameters
+        (typed_parameter
+          name: (object_pattern (identifier))
+          type: (type_annotation (type_identifier))))
+      return_type: (type_identifier)))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (function_type
+      parameters: (formal_parameters
+        (object_pattern (pair_pattern name: (identifier) value: (identifier))))
+      return_type: (type_identifier)))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (parenthesized_type (object_type (property_signature name: (identifier))))))
+
+==================
+An object type rejects an empty member
+:error
+==================
+type X = { a: T;; b: U };
+
+---
+
+==================
+An index signature may be named await
+==================
+type X = { [await: string]: T };
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (object_type
+      (index_signature
+        name: (identifier)
+        index: (type_annotation (predefined_type))
+        type: (type_annotation (type_identifier))))))
+
+==================
+A modifier word can name a type where a type may start
+==================
+<abstract new () => T>x;
+type X = (abstract.Y);
+<out[]>x;
+type Y = (override[]);
+
+---
+
+(source_file
+  (expression_statement
+    expression: (type_assertion
+      type: (constructor_type
+        parameters: (formal_parameters)
+        return_type: (type_identifier))
+      expression: (identifier)))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (parenthesized_type
+      (nested_type_identifier module: (type_identifier) name: (type_identifier))))
+  (expression_statement
+    expression: (type_assertion
+      type: (array_type element: (type_identifier))
+      expression: (identifier)))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (parenthesized_type (array_type element: (type_identifier)))))
+
+==================
+A contextual keyword can name a type where a parameter name may start
+==================
+function f(): get {}
+type X = (declare | U);
+let x: [async[]];
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    return_type: (type_annotation (type_identifier))
+    body: (statement_block))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (parenthesized_type
+      (union_type left: (type_identifier) right: (type_identifier))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation (tuple_type (array_type element: (type_identifier)))))))
+
+==================
+An arrow function return type reads parameters before an arrow as a function type
+==================
+x = a ? (b): (c) => T => d : e;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (assignment_expression
+      left: (identifier)
+      right: (conditional_expression
+        condition: (identifier)
+        consequence: (arrow_function
+          parameters: (formal_parameters (identifier))
+          return_type: (type_annotation
+            (function_type
+              parameters: (formal_parameters (identifier))
+              return_type: (type_identifier)))
+          body: (identifier))
+        alternative: (identifier)))))
+
+==================
+An escaped intrinsic is not the intrinsic keyword
+:error
+==================
+type X = \u0069ntrinsic;
+
+---

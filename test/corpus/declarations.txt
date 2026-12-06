@@ -1,0 +1,372 @@
+==================
+An empty file has no statements
+==================
+
+---
+
+(source_file)
+
+==================
+A typed constant owns its annotation and initializer
+==================
+const x: T = y;
+
+---
+
+(source_file
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (type_identifier))
+      value: (identifier))))
+
+==================
+A decorated class implements a generic interface
+==================
+@sealed export class Box<T> implements Store<T> {
+  constructor(public readonly value: T) {}
+}
+
+---
+
+(source_file
+  (export_declaration
+    (decorator
+      expression: (identifier))
+    declaration: (class_declaration
+      name: (identifier)
+      type_parameters: (type_parameters
+        (type_parameter
+          name: (type_identifier)))
+      implements: (generic_type
+        name: (type_identifier)
+        type_arguments: (type_arguments
+          (type_identifier)))
+      body: (class_body
+        (method_definition
+          name: (identifier)
+          parameters: (formal_parameters
+            (parameter_property
+              name: (identifier)
+              type: (type_annotation
+                (type_identifier))))
+          body: (statement_block))))))
+
+==================
+An exported enum belongs to the ambient namespace body
+==================
+declare namespace API { export enum Mode { Auto = 0 } }
+
+---
+
+(source_file
+  (ambient_declaration
+    declaration: (namespace_declaration
+      name: (type_identifier)
+      body: (namespace_body
+        (export_declaration
+          declaration: (enum_declaration
+            name: (identifier)
+            (enum_member
+              name: (identifier)
+              value: (number
+                (decimal_digits)))))))))
+
+==================
+A decorator can belong to a class expression in an initializer
+==================
+const Model = @sealed class {};
+
+---
+
+(source_file
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (class_expression
+        (decorator
+          expression: (identifier))
+        body: (class_body)))))
+
+==================
+A class extends a generic member of a call result
+==================
+class C extends make().Base<T> {}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    heritage: (member_expression
+      object: (call_expression function: (identifier) arguments: (arguments))
+      property: (identifier))
+    type_arguments: (type_arguments (type_identifier))
+    body: (class_body)))
+
+==================
+Class element bodies may open on the line after their heads
+==================
+class C {
+  constructor()
+  {}
+  m()
+  {}
+  static
+  {}
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (method_definition
+        name: (identifier)
+        parameters: (formal_parameters)
+        body: (statement_block))
+      (method_definition
+        name: (identifier)
+        parameters: (formal_parameters)
+        body: (statement_block))
+      (class_static_block body: (statement_block)))))
+
+==================
+A modifier followed by a line break is a member name
+==================
+class C {
+  readonly
+  m() {}
+  public
+  static x
+  declare
+  [k: string]: T
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (class_field name: (identifier))
+      (method_definition
+        name: (identifier)
+        parameters: (formal_parameters)
+        body: (statement_block))
+      (class_field name: (identifier))
+      (class_field name: (identifier))
+      (class_field name: (identifier))
+      (index_signature
+        name: (identifier)
+        index: (type_annotation (predefined_type))
+        type: (type_annotation (type_identifier))))))
+
+==================
+Class index signatures accept static and readonly modifiers
+==================
+class C {
+  static [k: string]: T;
+  static readonly [k: number]: U;
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (index_signature
+        name: (identifier)
+        index: (type_annotation (predefined_type))
+        type: (type_annotation (type_identifier)))
+      (index_signature
+        name: (identifier)
+        index: (type_annotation (predefined_type))
+        type: (type_annotation (type_identifier))))))
+
+==================
+A parameter modifier requires its name on the same line
+:error
+==================
+class C { constructor(public
+x) {} }
+
+---
+
+==================
+Modifier keywords can name parameters and shorthand properties
+==================
+function f(readonly, public = 1) {
+  const {get, set, static: s} = readonly;
+  return {abstract, override};
+}
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters
+      (identifier)
+      (assignment_pattern left: (identifier) right: (number (decimal_digits))))
+    body: (statement_block
+      (lexical_declaration
+        (variable_declarator
+          name: (object_pattern
+            (identifier)
+            (identifier)
+            (pair_pattern name: (identifier) value: (identifier)))
+          value: (identifier)))
+      (return_statement argument: (object (identifier) (identifier))))))
+
+==================
+A super keyword is accessed or called
+==================
+class A extends B {
+  constructor() {
+    super(...a);
+  }
+  m() {
+    [super.x] = [super[0], super.default, new super.x(), super.x`t`, super.x?.()];
+  }
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    heritage: (identifier)
+    body: (class_body
+      (method_definition
+        name: (identifier)
+        parameters: (formal_parameters)
+        body: (statement_block
+          (expression_statement
+            expression: (call_expression
+              function: (super)
+              arguments: (arguments (spread_element argument: (identifier)))))))
+      (method_definition
+        name: (identifier)
+        parameters: (formal_parameters)
+        body: (statement_block
+          (expression_statement
+            expression: (assignment_expression
+              left: (assignment_array_pattern
+                (member_expression object: (super) property: (identifier)))
+              right: (array
+                (member_expression object: (super) property: (number (decimal_digits)))
+                (member_expression object: (super) property: (identifier))
+                (new_expression
+                  constructor: (member_expression
+                    object: (super)
+                    property: (identifier))
+                  arguments: (arguments))
+                (tagged_template
+                  tag: (member_expression object: (super) property: (identifier))
+                  template: (template_string (template_content)))
+                (call_expression
+                  function: (member_expression object: (super) property: (identifier))
+                  arguments: (arguments))))))))))
+
+==================
+A super keyword cannot stand alone
+:error
+==================
+class A extends B { m() { return super; } }
+
+---
+
+==================
+A super call cannot take type arguments
+:error
+==================
+class A extends B { constructor() { super<T>(); } }
+
+---
+
+==================
+A super property cannot be private
+:error
+==================
+class A extends B { m() { super.#x; } }
+
+---
+
+==================
+A this parameter declares only an optional type
+==================
+function f(this, x) {}
+function g(this: T) {}
+const h = (this) => 1;
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters (typed_parameter name: (this)) (identifier))
+    body: (statement_block))
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters
+      (typed_parameter name: (this) type: (type_annotation (type_identifier))))
+    body: (statement_block))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (arrow_function
+        parameters: (formal_parameters (typed_parameter name: (this)))
+        body: (number (decimal_digits))))))
+
+==================
+A this parameter cannot be optional
+:error
+==================
+function f(this?: T) {}
+
+---
+
+==================
+A this parameter cannot be decorated
+:error
+==================
+class C { m(@d this: T) {} }
+
+---
+
+==================
+A class static block parses await as an operator
+==================
+class C {
+  static {
+    await(x);
+  }
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (class_static_block
+        body: (statement_block
+          (expression_statement
+            expression: (await_expression
+              argument: (parenthesized_expression (identifier)))))))))
+
+==================
+A class static block rejects await without an operand
+:error
+==================
+class C {
+  static {
+    await;
+  }
+}
+
+---
