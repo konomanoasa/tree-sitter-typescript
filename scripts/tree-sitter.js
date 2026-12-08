@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { identifierContinue, identifierStart } from "../unicode/identifiers.js";
+import { identifierContinue, identifierStart } from "../unicode/characters.js";
 import { identifierTable } from "../unicode/ranges.js";
 
 export const root = resolve(import.meta.dirname, "..");
@@ -151,6 +151,16 @@ function tokenHeader(grammar) {
     "};",
     "static const char *const reserved_words[] = {",
     ...grammar.reserved.global.map(({ value }) => `  "${value}",`),
+    "};",
+    "static const char *const type_member_modifiers[] = {",
+    ...grammar.rules._type_member_modifier_word.members.map(
+      ({ value }) => `  "${value}",`,
+    ),
+    "};",
+    "static const char *const predefined_types[] = {",
+    ...grammar.rules.predefined_type.members
+      .filter(({ type }) => type === "STRING")
+      .map(({ value }) => `  "${value}",`),
     "};",
     "static const char *const punctuators[] = {",
     ...punctuators.map(

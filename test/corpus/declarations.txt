@@ -100,9 +100,12 @@ class C extends make().Base<T> {}
   (class_declaration
     name: (identifier)
     heritage: (member_expression
-      object: (call_expression function: (identifier) arguments: (arguments))
+      object: (call_expression
+        function: (identifier)
+        arguments: (arguments))
       property: (identifier))
-    type_arguments: (type_arguments (type_identifier))
+    type_arguments: (type_arguments
+      (type_identifier))
     body: (class_body)))
 
 ==================
@@ -131,7 +134,76 @@ class C {
         name: (identifier)
         parameters: (formal_parameters)
         body: (statement_block))
-      (class_static_block body: (statement_block)))))
+      (class_static_block
+        body: (statement_block)))))
+
+==================
+A bare constructor cannot be a class field
+:error
+==================
+class C { constructor = 1; }
+
+---
+
+==================
+A static constructor cannot be a typed field in a class expression
+:error
+==================
+const C = class { static constructor: T };
+
+---
+
+==================
+A constructor name cannot end a field at a line break
+:error
+==================
+class C {
+  constructor
+  next = 1;
+}
+
+---
+
+==================
+A constructor keyword cannot contain a Unicode escape
+:error
+==================
+class C { constr\u0075ctor() {} }
+
+---
+
+==================
+A constructor method and non-keyword field names retain their source form
+==================
+class C {
+  constructor() {}
+  "constructor" = value;
+  #constructor = value;
+  ["constructor"] = value;
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (method_definition
+        name: (identifier)
+        parameters: (formal_parameters)
+        body: (statement_block))
+      (class_field
+        name: (string
+          (string_content))
+        value: (identifier))
+      (class_field
+        name: (private_identifier)
+        value: (identifier))
+      (class_field
+        name: (computed_property_name
+          (string
+            (string_content)))
+        value: (identifier)))))
 
 ==================
 A modifier followed by a line break is a member name
@@ -151,18 +223,24 @@ class C {
   (class_declaration
     name: (identifier)
     body: (class_body
-      (class_field name: (identifier))
+      (class_field
+        name: (identifier))
       (method_definition
         name: (identifier)
         parameters: (formal_parameters)
         body: (statement_block))
-      (class_field name: (identifier))
-      (class_field name: (identifier))
-      (class_field name: (identifier))
+      (class_field
+        name: (identifier))
+      (class_field
+        name: (identifier))
+      (class_field
+        name: (identifier))
       (index_signature
         name: (identifier)
-        index: (type_annotation (predefined_type))
-        type: (type_annotation (type_identifier))))))
+        index: (type_annotation
+          (predefined_type))
+        type: (type_annotation
+          (type_identifier))))))
 
 ==================
 Class index signatures accept static and readonly modifiers
@@ -180,12 +258,16 @@ class C {
     body: (class_body
       (index_signature
         name: (identifier)
-        index: (type_annotation (predefined_type))
-        type: (type_annotation (type_identifier)))
+        index: (type_annotation
+          (predefined_type))
+        type: (type_annotation
+          (type_identifier)))
       (index_signature
         name: (identifier)
-        index: (type_annotation (predefined_type))
-        type: (type_annotation (type_identifier))))))
+        index: (type_annotation
+          (predefined_type))
+        type: (type_annotation
+          (type_identifier))))))
 
 ==================
 A parameter modifier requires its name on the same line
@@ -211,16 +293,24 @@ function f(readonly, public = 1) {
     name: (identifier)
     parameters: (formal_parameters
       (identifier)
-      (assignment_pattern left: (identifier) right: (number (decimal_digits))))
+      (assignment_pattern
+        left: (identifier)
+        right: (number
+          (decimal_digits))))
     body: (statement_block
       (lexical_declaration
         (variable_declarator
           name: (object_pattern
             (identifier)
             (identifier)
-            (pair_pattern name: (identifier) value: (identifier)))
+            (pair_pattern
+              name: (identifier)
+              value: (identifier)))
           value: (identifier)))
-      (return_statement argument: (object (identifier) (identifier))))))
+      (return_statement
+        argument: (object
+          (identifier)
+          (identifier))))))
 
 ==================
 A super keyword is accessed or called
@@ -248,7 +338,9 @@ class A extends B {
           (expression_statement
             expression: (call_expression
               function: (super)
-              arguments: (arguments (spread_element argument: (identifier)))))))
+              arguments: (arguments
+                (spread_element
+                  argument: (identifier)))))))
       (method_definition
         name: (identifier)
         parameters: (formal_parameters)
@@ -256,20 +348,32 @@ class A extends B {
           (expression_statement
             expression: (assignment_expression
               left: (assignment_array_pattern
-                (member_expression object: (super) property: (identifier)))
+                (member_expression
+                  object: (super)
+                  property: (identifier)))
               right: (array
-                (member_expression object: (super) property: (number (decimal_digits)))
-                (member_expression object: (super) property: (identifier))
+                (member_expression
+                  object: (super)
+                  property: (number
+                    (decimal_digits)))
+                (member_expression
+                  object: (super)
+                  property: (identifier))
                 (new_expression
                   constructor: (member_expression
                     object: (super)
                     property: (identifier))
                   arguments: (arguments))
                 (tagged_template
-                  tag: (member_expression object: (super) property: (identifier))
-                  template: (template_string (template_content)))
+                  tag: (member_expression
+                    object: (super)
+                    property: (identifier))
+                  template: (template_string
+                    (template_content)))
                 (call_expression
-                  function: (member_expression object: (super) property: (identifier))
+                  function: (member_expression
+                    object: (super)
+                    property: (identifier))
                   arguments: (arguments))))))))))
 
 ==================
@@ -308,19 +412,28 @@ const h = (this) => 1;
 (source_file
   (function_declaration
     name: (identifier)
-    parameters: (formal_parameters (typed_parameter name: (this)) (identifier))
+    parameters: (formal_parameters
+      (typed_parameter
+        name: (this))
+      (identifier))
     body: (statement_block))
   (function_declaration
     name: (identifier)
     parameters: (formal_parameters
-      (typed_parameter name: (this) type: (type_annotation (type_identifier))))
+      (typed_parameter
+        name: (this)
+        type: (type_annotation
+          (type_identifier))))
     body: (statement_block))
   (lexical_declaration
     (variable_declarator
       name: (identifier)
       value: (arrow_function
-        parameters: (formal_parameters (typed_parameter name: (this)))
-        body: (number (decimal_digits))))))
+        parameters: (formal_parameters
+          (typed_parameter
+            name: (this)))
+        body: (number
+          (decimal_digits))))))
 
 ==================
 A this parameter cannot be optional
@@ -337,6 +450,35 @@ A this parameter cannot be decorated
 class C { m(@d this: T) {} }
 
 ---
+
+==================
+A static block and its nested function each own their return statement
+==================
+class C {
+  static {
+    function f() { return 1; }
+    return 2;
+  }
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (class_static_block
+        body: (statement_block
+          (function_declaration
+            name: (identifier)
+            parameters: (formal_parameters)
+            body: (statement_block
+              (return_statement
+                argument: (number
+                  (decimal_digits)))))
+          (return_statement
+            argument: (number
+              (decimal_digits))))))))
 
 ==================
 A class static block parses await as an operator
@@ -357,7 +499,8 @@ class C {
         body: (statement_block
           (expression_statement
             expression: (await_expression
-              argument: (parenthesized_expression (identifier)))))))))
+              argument: (parenthesized_expression
+                (identifier)))))))))
 
 ==================
 A class static block rejects await without an operand
@@ -370,3 +513,93 @@ class C {
 }
 
 ---
+
+==================
+Parameter defaults take the function context before its body
+==================
+async function outer() {
+  function inner(x = await(v)) {}
+  const a = async (x = await(v)) => x;
+  function* gen(x = yield(v)) {}
+}
+
+---
+
+(source_file
+  (async_function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (function_declaration
+        name: (identifier)
+        parameters: (formal_parameters
+          (assignment_pattern
+            left: (identifier)
+            right: (call_expression
+              function: (identifier)
+              arguments: (arguments
+                (identifier)))))
+        body: (statement_block))
+      (lexical_declaration
+        (variable_declarator
+          name: (identifier)
+          value: (arrow_function
+            parameters: (formal_parameters
+              (assignment_pattern
+                left: (identifier)
+                right: (await_expression
+                  argument: (parenthesized_expression
+                    (identifier)))))
+            body: (identifier))))
+      (generator_declaration
+        name: (identifier)
+        parameters: (formal_parameters
+          (assignment_pattern
+            left: (identifier)
+            right: (yield_expression
+              argument: (parenthesized_expression
+                (identifier)))))
+        body: (statement_block)))))
+
+==================
+Static methods own a method definition and accessors own their parameters
+==================
+class C {
+  static get value(): T {}
+  static() {}
+  set value(x: T, y) {}
+  get extra(p) {}
+  set empty() {}
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (static_method
+        (method_definition
+          name: (identifier)
+          return_type: (type_annotation
+            (type_identifier))
+          body: (statement_block)))
+      (method_definition
+        name: (identifier)
+        parameters: (formal_parameters)
+        body: (statement_block))
+      (method_definition
+        name: (identifier)
+        parameter: (typed_parameter
+          name: (identifier)
+          type: (type_annotation
+            (type_identifier)))
+        parameter: (identifier)
+        body: (statement_block))
+      (method_definition
+        name: (identifier)
+        parameter: (identifier)
+        body: (statement_block))
+      (method_definition
+        name: (identifier)
+        body: (statement_block)))))

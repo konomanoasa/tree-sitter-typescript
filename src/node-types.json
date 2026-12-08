@@ -23,6 +23,14 @@
         "required": true,
         "types": [
           {
+            "type": "async_function_declaration",
+            "named": true
+          },
+          {
+            "type": "async_generator_declaration",
+            "named": true
+          },
+          {
             "type": "class_declaration",
             "named": true
           },
@@ -32,6 +40,10 @@
           },
           {
             "type": "function_declaration",
+            "named": true
+          },
+          {
+            "type": "generator_declaration",
             "named": true
           },
           {
@@ -87,6 +99,14 @@
           "named": true
         },
         {
+          "type": "async_function_expression",
+          "named": true
+        },
+        {
+          "type": "async_generator_expression",
+          "named": true
+        },
+        {
           "type": "await_expression",
           "named": true
         },
@@ -116,6 +136,10 @@
         },
         {
           "type": "function_expression",
+          "named": true
+        },
+        {
+          "type": "generator_expression",
           "named": true
         },
         {
@@ -234,6 +258,14 @@
           "named": true
         },
         {
+          "type": "async_function_expression",
+          "named": true
+        },
+        {
+          "type": "async_generator_expression",
+          "named": true
+        },
+        {
           "type": "await_expression",
           "named": true
         },
@@ -263,6 +295,10 @@
         },
         {
           "type": "function_expression",
+          "named": true
+        },
+        {
+          "type": "generator_expression",
           "named": true
         },
         {
@@ -484,6 +520,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -513,6 +557,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -658,6 +706,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -683,6 +739,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -1010,6 +1070,14 @@
           "named": true
         },
         {
+          "type": "async_function_expression",
+          "named": true
+        },
+        {
+          "type": "async_generator_expression",
+          "named": true
+        },
+        {
           "type": "bigint",
           "named": true
         },
@@ -1027,6 +1095,10 @@
         },
         {
           "type": "function_expression",
+          "named": true
+        },
+        {
+          "type": "generator_expression",
           "named": true
         },
         {
@@ -1117,6 +1189,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "bigint",
             "named": true
           },
@@ -1134,6 +1214,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -1219,6 +1303,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -1248,6 +1340,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -1359,6 +1455,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "bigint",
             "named": true
           },
@@ -1376,6 +1480,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -1535,6 +1643,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -1564,6 +1680,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -1663,10 +1783,6 @@
       "required": false,
       "types": [
         {
-          "type": "assignment_default",
-          "named": true
-        },
-        {
           "type": "assignment_pair",
           "named": true
         },
@@ -1676,6 +1792,10 @@
         },
         {
           "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "shorthand_assignment_pattern",
           "named": true
         }
       ]
@@ -1732,6 +1852,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "bigint",
             "named": true
           },
@@ -1749,6 +1877,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -1866,6 +1998,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -1895,6 +2035,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -2006,6 +2150,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "bigint",
             "named": true
           },
@@ -2023,6 +2175,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -2098,6 +2254,230 @@
     }
   },
   {
+    "type": "async_function_declaration",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "statement_block",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "parameters": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "formal_parameters",
+            "named": true
+          }
+        ]
+      },
+      "return_type": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_annotation",
+            "named": true
+          }
+        ]
+      },
+      "type_parameters": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_parameters",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "async_function_expression",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "statement_block",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "parameters": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "formal_parameters",
+            "named": true
+          }
+        ]
+      },
+      "return_type": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_annotation",
+            "named": true
+          }
+        ]
+      },
+      "type_parameters": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_parameters",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "async_generator_declaration",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "statement_block",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "parameters": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "formal_parameters",
+            "named": true
+          }
+        ]
+      },
+      "return_type": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_annotation",
+            "named": true
+          }
+        ]
+      },
+      "type_parameters": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_parameters",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "async_generator_expression",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "statement_block",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "parameters": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "formal_parameters",
+            "named": true
+          }
+        ]
+      },
+      "return_type": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_annotation",
+            "named": true
+          }
+        ]
+      },
+      "type_parameters": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_parameters",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "await_expression",
     "named": true,
     "fields": {
@@ -2107,6 +2487,14 @@
         "types": [
           {
             "type": "array",
+            "named": true
+          },
+          {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
             "named": true
           },
           {
@@ -2131,6 +2519,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -2273,6 +2665,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -2298,6 +2698,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -2505,6 +2909,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -2530,6 +2942,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -2660,6 +3076,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "bigint",
             "named": true
           },
@@ -2677,6 +3101,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -2864,6 +3292,10 @@
         {
           "type": "method_definition",
           "named": true
+        },
+        {
+          "type": "static_method",
+          "named": true
         }
       ]
     }
@@ -2891,6 +3323,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "bigint",
             "named": true
           },
@@ -2908,6 +3348,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -3063,6 +3507,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "bigint",
             "named": true
           },
@@ -3080,6 +3532,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -3277,6 +3733,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -3306,6 +3770,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -3447,6 +3915,14 @@
           "named": true
         },
         {
+          "type": "async_function_expression",
+          "named": true
+        },
+        {
+          "type": "async_generator_expression",
+          "named": true
+        },
+        {
           "type": "await_expression",
           "named": true
         },
@@ -3476,6 +3952,10 @@
         },
         {
           "type": "function_expression",
+          "named": true
+        },
+        {
+          "type": "generator_expression",
           "named": true
         },
         {
@@ -3590,6 +4070,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -3619,6 +4107,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -3720,6 +4212,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -3745,6 +4245,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -3850,6 +4354,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -3879,6 +4391,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -4612,6 +5128,14 @@
             "named": true
           },
           {
+            "type": "async_function_declaration",
+            "named": true
+          },
+          {
+            "type": "async_generator_declaration",
+            "named": true
+          },
+          {
             "type": "break_statement",
             "named": true
           },
@@ -4640,6 +5164,10 @@
             "named": true
           },
           {
+            "type": "export_declaration",
+            "named": true
+          },
+          {
             "type": "expression_statement",
             "named": true
           },
@@ -4660,11 +5188,23 @@
             "named": true
           },
           {
+            "type": "generator_declaration",
+            "named": true
+          },
+          {
             "type": "global_declaration",
             "named": true
           },
           {
             "type": "if_statement",
+            "named": true
+          },
+          {
+            "type": "import_alias_declaration",
+            "named": true
+          },
+          {
+            "type": "import_declaration",
             "named": true
           },
           {
@@ -4742,6 +5282,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -4771,6 +5319,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -4947,6 +5499,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -4976,6 +5536,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -5138,6 +5702,14 @@
             "named": true
           },
           {
+            "type": "async_function_declaration",
+            "named": true
+          },
+          {
+            "type": "async_generator_declaration",
+            "named": true
+          },
+          {
             "type": "class_declaration",
             "named": true
           },
@@ -5147,6 +5719,10 @@
           },
           {
             "type": "function_declaration",
+            "named": true
+          },
+          {
+            "type": "generator_declaration",
             "named": true
           },
           {
@@ -5220,6 +5796,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -5249,6 +5833,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -5408,6 +5996,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -5437,6 +6033,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -5576,6 +6176,14 @@
             "named": true
           },
           {
+            "type": "async_function_declaration",
+            "named": true
+          },
+          {
+            "type": "async_generator_declaration",
+            "named": true
+          },
+          {
             "type": "break_statement",
             "named": true
           },
@@ -5604,6 +6212,10 @@
             "named": true
           },
           {
+            "type": "export_declaration",
+            "named": true
+          },
+          {
             "type": "expression_statement",
             "named": true
           },
@@ -5624,11 +6236,23 @@
             "named": true
           },
           {
+            "type": "generator_declaration",
+            "named": true
+          },
+          {
             "type": "global_declaration",
             "named": true
           },
           {
             "type": "if_statement",
+            "named": true
+          },
+          {
+            "type": "import_alias_declaration",
+            "named": true
+          },
+          {
+            "type": "import_declaration",
             "named": true
           },
           {
@@ -5690,6 +6314,10 @@
         "required": true,
         "types": [
           {
+            "type": "array",
+            "named": true
+          },
+          {
             "type": "array_pattern",
             "named": true
           },
@@ -5703,6 +6331,14 @@
           },
           {
             "type": "assignment_object_pattern",
+            "named": true
+          },
+          {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
             "named": true
           },
           {
@@ -5727,6 +6363,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -5767,6 +6407,10 @@
           },
           {
             "type": "number",
+            "named": true
+          },
+          {
+            "type": "object",
             "named": true
           },
           {
@@ -5832,6 +6476,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -5861,6 +6513,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -5978,6 +6634,14 @@
             "named": true
           },
           {
+            "type": "async_function_declaration",
+            "named": true
+          },
+          {
+            "type": "async_generator_declaration",
+            "named": true
+          },
+          {
             "type": "break_statement",
             "named": true
           },
@@ -6006,6 +6670,10 @@
             "named": true
           },
           {
+            "type": "export_declaration",
+            "named": true
+          },
+          {
             "type": "expression_statement",
             "named": true
           },
@@ -6026,11 +6694,23 @@
             "named": true
           },
           {
+            "type": "generator_declaration",
+            "named": true
+          },
+          {
             "type": "global_declaration",
             "named": true
           },
           {
             "type": "if_statement",
+            "named": true
+          },
+          {
+            "type": "import_alias_declaration",
+            "named": true
+          },
+          {
+            "type": "import_declaration",
             "named": true
           },
           {
@@ -6092,6 +6772,10 @@
         "required": true,
         "types": [
           {
+            "type": "array",
+            "named": true
+          },
+          {
             "type": "array_pattern",
             "named": true
           },
@@ -6105,6 +6789,14 @@
           },
           {
             "type": "assignment_object_pattern",
+            "named": true
+          },
+          {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
             "named": true
           },
           {
@@ -6133,6 +6825,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -6173,6 +6869,10 @@
           },
           {
             "type": "number",
+            "named": true
+          },
+          {
+            "type": "object",
             "named": true
           },
           {
@@ -6242,6 +6942,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -6271,6 +6979,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -6384,6 +7096,14 @@
             "named": true
           },
           {
+            "type": "async_function_declaration",
+            "named": true
+          },
+          {
+            "type": "async_generator_declaration",
+            "named": true
+          },
+          {
             "type": "break_statement",
             "named": true
           },
@@ -6412,6 +7132,10 @@
             "named": true
           },
           {
+            "type": "export_declaration",
+            "named": true
+          },
+          {
             "type": "expression_statement",
             "named": true
           },
@@ -6432,11 +7156,23 @@
             "named": true
           },
           {
+            "type": "generator_declaration",
+            "named": true
+          },
+          {
             "type": "global_declaration",
             "named": true
           },
           {
             "type": "if_statement",
+            "named": true
+          },
+          {
+            "type": "import_alias_declaration",
+            "named": true
+          },
+          {
+            "type": "import_declaration",
             "named": true
           },
           {
@@ -6514,145 +7250,11 @@
             "named": true
           },
           {
-            "type": "await_expression",
+            "type": "async_function_expression",
             "named": true
           },
           {
-            "type": "bigint",
-            "named": true
-          },
-          {
-            "type": "binary_expression",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "call_expression",
-            "named": true
-          },
-          {
-            "type": "class_expression",
-            "named": true
-          },
-          {
-            "type": "conditional_expression",
-            "named": true
-          },
-          {
-            "type": "function_expression",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "import_call",
-            "named": true
-          },
-          {
-            "type": "instantiation_expression",
-            "named": true
-          },
-          {
-            "type": "member_expression",
-            "named": true
-          },
-          {
-            "type": "meta_property",
-            "named": true
-          },
-          {
-            "type": "new_expression",
-            "named": true
-          },
-          {
-            "type": "non_null_expression",
-            "named": true
-          },
-          {
-            "type": "null",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "object",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "regex_literal",
-            "named": true
-          },
-          {
-            "type": "satisfies_expression",
-            "named": true
-          },
-          {
-            "type": "sequence_expression",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "tagged_template",
-            "named": true
-          },
-          {
-            "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "this",
-            "named": true
-          },
-          {
-            "type": "type_assertion",
-            "named": true
-          },
-          {
-            "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "update_expression",
-            "named": true
-          },
-          {
-            "type": "yield_expression",
-            "named": true
-          }
-        ]
-      },
-      "increment": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "array",
-            "named": true
-          },
-          {
-            "type": "arrow_function",
-            "named": true
-          },
-          {
-            "type": "as_expression",
-            "named": true
-          },
-          {
-            "type": "assignment_expression",
+            "type": "async_generator_expression",
             "named": true
           },
           {
@@ -6685,6 +7287,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -6778,6 +7384,188 @@
         ]
       },
       "initializer": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": ",",
+            "named": false
+          },
+          {
+            "type": "array",
+            "named": true
+          },
+          {
+            "type": "arrow_function",
+            "named": true
+          },
+          {
+            "type": "as_expression",
+            "named": true
+          },
+          {
+            "type": "assignment_expression",
+            "named": true
+          },
+          {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
+            "type": "await",
+            "named": false
+          },
+          {
+            "type": "await_expression",
+            "named": true
+          },
+          {
+            "type": "bigint",
+            "named": true
+          },
+          {
+            "type": "binary_expression",
+            "named": true
+          },
+          {
+            "type": "boolean",
+            "named": true
+          },
+          {
+            "type": "call_expression",
+            "named": true
+          },
+          {
+            "type": "class_expression",
+            "named": true
+          },
+          {
+            "type": "conditional_expression",
+            "named": true
+          },
+          {
+            "type": "const",
+            "named": false
+          },
+          {
+            "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "import_call",
+            "named": true
+          },
+          {
+            "type": "instantiation_expression",
+            "named": true
+          },
+          {
+            "type": "let",
+            "named": false
+          },
+          {
+            "type": "member_expression",
+            "named": true
+          },
+          {
+            "type": "meta_property",
+            "named": true
+          },
+          {
+            "type": "new_expression",
+            "named": true
+          },
+          {
+            "type": "non_null_expression",
+            "named": true
+          },
+          {
+            "type": "null",
+            "named": true
+          },
+          {
+            "type": "number",
+            "named": true
+          },
+          {
+            "type": "object",
+            "named": true
+          },
+          {
+            "type": "parenthesized_expression",
+            "named": true
+          },
+          {
+            "type": "regex_literal",
+            "named": true
+          },
+          {
+            "type": "satisfies_expression",
+            "named": true
+          },
+          {
+            "type": "sequence_expression",
+            "named": true
+          },
+          {
+            "type": "string",
+            "named": true
+          },
+          {
+            "type": "tagged_template",
+            "named": true
+          },
+          {
+            "type": "template_string",
+            "named": true
+          },
+          {
+            "type": "this",
+            "named": true
+          },
+          {
+            "type": "type_assertion",
+            "named": true
+          },
+          {
+            "type": "unary_expression",
+            "named": true
+          },
+          {
+            "type": "update_expression",
+            "named": true
+          },
+          {
+            "type": "using",
+            "named": false
+          },
+          {
+            "type": "var",
+            "named": false
+          },
+          {
+            "type": "variable_declarator",
+            "named": true
+          },
+          {
+            "type": "yield_expression",
+            "named": true
+          }
+        ]
+      },
+      "update": {
         "multiple": false,
         "required": false,
         "types": [
@@ -6795,6 +7583,14 @@
           },
           {
             "type": "assignment_expression",
+            "named": true
+          },
+          {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
             "named": true
           },
           {
@@ -6827,6 +7623,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -6919,20 +7719,6 @@
           }
         ]
       }
-    },
-    "children": {
-      "multiple": false,
-      "required": false,
-      "types": [
-        {
-          "type": "lexical_declaration",
-          "named": true
-        },
-        {
-          "type": "variable_statement",
-          "named": true
-        }
-      ]
     }
   },
   {
@@ -7219,6 +8005,118 @@
     }
   },
   {
+    "type": "generator_declaration",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "statement_block",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "parameters": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "formal_parameters",
+            "named": true
+          }
+        ]
+      },
+      "return_type": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_annotation",
+            "named": true
+          }
+        ]
+      },
+      "type_parameters": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_parameters",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "generator_expression",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "statement_block",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "parameters": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "formal_parameters",
+            "named": true
+          }
+        ]
+      },
+      "return_type": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_annotation",
+            "named": true
+          }
+        ]
+      },
+      "type_parameters": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_parameters",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "generic_type",
     "named": true,
     "fields": {
@@ -7297,6 +8195,14 @@
             "named": true
           },
           {
+            "type": "async_function_declaration",
+            "named": true
+          },
+          {
+            "type": "async_generator_declaration",
+            "named": true
+          },
+          {
             "type": "break_statement",
             "named": true
           },
@@ -7325,6 +8231,10 @@
             "named": true
           },
           {
+            "type": "export_declaration",
+            "named": true
+          },
+          {
             "type": "expression_statement",
             "named": true
           },
@@ -7345,11 +8255,23 @@
             "named": true
           },
           {
+            "type": "generator_declaration",
+            "named": true
+          },
+          {
             "type": "global_declaration",
             "named": true
           },
           {
             "type": "if_statement",
+            "named": true
+          },
+          {
+            "type": "import_alias_declaration",
+            "named": true
+          },
+          {
+            "type": "import_declaration",
             "named": true
           },
           {
@@ -7427,6 +8349,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -7456,6 +8386,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -7557,6 +8491,14 @@
             "named": true
           },
           {
+            "type": "async_function_declaration",
+            "named": true
+          },
+          {
+            "type": "async_generator_declaration",
+            "named": true
+          },
+          {
             "type": "break_statement",
             "named": true
           },
@@ -7585,6 +8527,10 @@
             "named": true
           },
           {
+            "type": "export_declaration",
+            "named": true
+          },
+          {
             "type": "expression_statement",
             "named": true
           },
@@ -7605,11 +8551,23 @@
             "named": true
           },
           {
+            "type": "generator_declaration",
+            "named": true
+          },
+          {
             "type": "global_declaration",
             "named": true
           },
           {
             "type": "if_statement",
+            "named": true
+          },
+          {
+            "type": "import_alias_declaration",
+            "named": true
+          },
+          {
+            "type": "import_declaration",
             "named": true
           },
           {
@@ -7772,6 +8730,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -7801,6 +8767,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -7920,6 +8890,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -7949,6 +8927,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -8489,6 +9471,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "bigint",
             "named": true
           },
@@ -8506,6 +9496,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -8815,6 +9809,14 @@
             "named": true
           },
           {
+            "type": "async_function_declaration",
+            "named": true
+          },
+          {
+            "type": "async_generator_declaration",
+            "named": true
+          },
+          {
             "type": "break_statement",
             "named": true
           },
@@ -8843,6 +9845,10 @@
             "named": true
           },
           {
+            "type": "export_declaration",
+            "named": true
+          },
+          {
             "type": "expression_statement",
             "named": true
           },
@@ -8863,11 +9869,23 @@
             "named": true
           },
           {
+            "type": "generator_declaration",
+            "named": true
+          },
+          {
             "type": "global_declaration",
             "named": true
           },
           {
             "type": "if_statement",
+            "named": true
+          },
+          {
+            "type": "import_alias_declaration",
+            "named": true
+          },
+          {
+            "type": "import_declaration",
             "named": true
           },
           {
@@ -9232,6 +10250,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "bigint",
             "named": true
           },
@@ -9249,6 +10275,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -9346,6 +10376,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -9375,6 +10413,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -9522,9 +10564,47 @@
           }
         ]
       },
+      "parameter": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "array_pattern",
+            "named": true
+          },
+          {
+            "type": "assignment_pattern",
+            "named": true
+          },
+          {
+            "type": "decorated_parameter",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "object_pattern",
+            "named": true
+          },
+          {
+            "type": "parameter_property",
+            "named": true
+          },
+          {
+            "type": "rest_pattern",
+            "named": true
+          },
+          {
+            "type": "typed_parameter",
+            "named": true
+          }
+        ]
+      },
       "parameters": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "formal_parameters",
@@ -9594,9 +10674,47 @@
           }
         ]
       },
+      "parameter": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "array_pattern",
+            "named": true
+          },
+          {
+            "type": "assignment_pattern",
+            "named": true
+          },
+          {
+            "type": "decorated_parameter",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "object_pattern",
+            "named": true
+          },
+          {
+            "type": "parameter_property",
+            "named": true
+          },
+          {
+            "type": "rest_pattern",
+            "named": true
+          },
+          {
+            "type": "typed_parameter",
+            "named": true
+          }
+        ]
+      },
       "parameters": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "formal_parameters",
@@ -9695,6 +10813,14 @@
           "named": true
         },
         {
+          "type": "async_function_declaration",
+          "named": true
+        },
+        {
+          "type": "async_generator_declaration",
+          "named": true
+        },
+        {
           "type": "break_statement",
           "named": true
         },
@@ -9744,6 +10870,10 @@
         },
         {
           "type": "function_declaration",
+          "named": true
+        },
+        {
+          "type": "generator_declaration",
           "named": true
         },
         {
@@ -9944,6 +11074,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "bigint",
             "named": true
           },
@@ -9957,6 +11095,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -10046,6 +11188,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "bigint",
             "named": true
           },
@@ -10063,6 +11213,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -10190,6 +11344,10 @@
           "named": true
         },
         {
+          "type": "shorthand_assignment_pattern",
+          "named": true
+        },
+        {
           "type": "spread_element",
           "named": true
         }
@@ -10205,10 +11363,6 @@
       "required": false,
       "types": [
         {
-          "type": "assignment_pattern",
-          "named": true
-        },
-        {
           "type": "identifier",
           "named": true
         },
@@ -10217,7 +11371,11 @@
           "named": true
         },
         {
-          "type": "rest_pattern",
+          "type": "rest_property",
+          "named": true
+        },
+        {
+          "type": "shorthand_assignment_pattern",
           "named": true
         }
       ]
@@ -10468,6 +11626,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -10497,6 +11663,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -10612,6 +11782,14 @@
           "named": true
         },
         {
+          "type": "async_function_expression",
+          "named": true
+        },
+        {
+          "type": "async_generator_expression",
+          "named": true
+        },
+        {
           "type": "await_expression",
           "named": true
         },
@@ -10641,6 +11819,10 @@
         },
         {
           "type": "function_expression",
+          "named": true
+        },
+        {
+          "type": "generator_expression",
           "named": true
         },
         {
@@ -10889,6 +12071,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -10918,6 +12108,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -11083,6 +12277,26 @@
             "named": true
           }
         ]
+      },
+      "closing": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": ")",
+            "named": false
+          }
+        ]
+      },
+      "opening": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "(",
+            "named": false
+          }
+        ]
       }
     },
     "children": {
@@ -11110,6 +12324,16 @@
           }
         ]
       },
+      "closing": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": ")",
+            "named": false
+          }
+        ]
+      },
       "disable": {
         "multiple": false,
         "required": false,
@@ -11127,6 +12351,16 @@
           {
             "type": "regex_regular_expression_modifiers",
             "named": true
+          }
+        ]
+      },
+      "opening": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "(",
+            "named": false
           }
         ]
       }
@@ -11157,10 +12391,21 @@
   {
     "type": "regex_atom_escape",
     "named": true,
-    "fields": {},
+    "fields": {
+      "group": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "regex_decimal_escape",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": false,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "regex_character_class_escape",
@@ -11168,10 +12413,6 @@
         },
         {
           "type": "regex_character_escape",
-          "named": true
-        },
-        {
-          "type": "regex_decimal_escape",
           "named": true
         },
         {
@@ -11184,7 +12425,28 @@
   {
     "type": "regex_character_class",
     "named": true,
-    "fields": {},
+    "fields": {
+      "closing": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "]",
+            "named": false
+          }
+        ]
+      },
+      "opening": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "[",
+            "named": false
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": false,
       "required": false,
@@ -11203,7 +12465,28 @@
   {
     "type": "regex_character_class_escape",
     "named": true,
-    "fields": {},
+    "fields": {
+      "closing": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "}",
+            "named": false
+          }
+        ]
+      },
+      "opening": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "{",
+            "named": false
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": false,
       "required": false,
@@ -11325,16 +12608,27 @@
   {
     "type": "regex_class_intersection",
     "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": true,
-      "types": [
-        {
-          "type": "regex_class_set_operand",
-          "named": true
-        }
-      ]
+    "fields": {
+      "left": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "regex_class_set_operand",
+            "named": true
+          }
+        ]
+      },
+      "right": {
+        "multiple": true,
+        "required": true,
+        "types": [
+          {
+            "type": "regex_class_set_operand",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
@@ -11420,6 +12714,16 @@
           }
         ]
       },
+      "operator": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "-",
+            "named": false
+          }
+        ]
+      },
       "start": {
         "multiple": false,
         "required": true,
@@ -11435,7 +12739,28 @@
   {
     "type": "regex_class_string_disjunction",
     "named": true,
-    "fields": {},
+    "fields": {
+      "closing": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "}",
+            "named": false
+          }
+        ]
+      },
+      "opening": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "{",
+            "named": false
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": false,
       "required": false,
@@ -11465,16 +12790,27 @@
   {
     "type": "regex_class_subtraction",
     "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": true,
-      "types": [
-        {
-          "type": "regex_class_set_operand",
-          "named": true
-        }
-      ]
+    "fields": {
+      "left": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "regex_class_set_operand",
+            "named": true
+          }
+        ]
+      },
+      "right": {
+        "multiple": true,
+        "required": true,
+        "types": [
+          {
+            "type": "regex_class_set_operand",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
@@ -11584,6 +12920,16 @@
           }
         ]
       },
+      "closing": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": ")",
+            "named": false
+          }
+        ]
+      },
       "disable": {
         "multiple": false,
         "required": false,
@@ -11601,6 +12947,16 @@
           {
             "type": "regex_regular_expression_modifiers",
             "named": true
+          }
+        ]
+      },
+      "opening": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "(",
+            "named": false
           }
         ]
       }
@@ -11623,6 +12979,10 @@
         },
         {
           "type": "regex_group_specifier",
+          "named": true
+        },
+        {
+          "type": "regex_invalid_braced_quantifier",
           "named": true
         }
       ]
@@ -11647,6 +13007,16 @@
     "type": "regex_group_name",
     "named": true,
     "fields": {
+      "closing": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": ">",
+            "named": false
+          }
+        ]
+      },
       "name": {
         "multiple": false,
         "required": true,
@@ -11654,6 +13024,16 @@
           {
             "type": "regex_reg_exp_identifier_name",
             "named": true
+          }
+        ]
+      },
+      "opening": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "<",
+            "named": false
           }
         ]
       }
@@ -11712,16 +13092,17 @@
   {
     "type": "regex_hex_escape_sequence",
     "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": true,
-      "types": [
-        {
-          "type": "regex_hex_digit",
-          "named": true
-        }
-      ]
+    "fields": {
+      "digits": {
+        "multiple": true,
+        "required": true,
+        "types": [
+          {
+            "type": "regex_hex_digit",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
@@ -11819,30 +13200,91 @@
     }
   },
   {
+    "type": "regex_invalid_braced_quantifier",
+    "named": true,
+    "fields": {
+      "closing": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "}",
+            "named": false
+          }
+        ]
+      },
+      "count": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "regex_decimal_digits",
+            "named": true
+          }
+        ]
+      },
+      "maximum": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "regex_decimal_digits",
+            "named": true
+          }
+        ]
+      },
+      "minimum": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "regex_decimal_digits",
+            "named": true
+          }
+        ]
+      },
+      "opening": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "{",
+            "named": false
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "regex_legacy_octal_escape_sequence",
     "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": false,
-      "types": [
-        {
-          "type": "regex_four_to_seven",
-          "named": true
-        },
-        {
-          "type": "regex_non_zero_octal_digit",
-          "named": true
-        },
-        {
-          "type": "regex_octal_digit",
-          "named": true
-        },
-        {
-          "type": "regex_zero_to_three",
-          "named": true
-        }
-      ]
+    "fields": {
+      "digits": {
+        "multiple": true,
+        "required": true,
+        "types": [
+          {
+            "type": "0",
+            "named": false
+          },
+          {
+            "type": "regex_four_to_seven",
+            "named": true
+          },
+          {
+            "type": "regex_non_zero_octal_digit",
+            "named": true
+          },
+          {
+            "type": "regex_octal_digit",
+            "named": true
+          },
+          {
+            "type": "regex_zero_to_three",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
@@ -11889,7 +13331,28 @@
   {
     "type": "regex_nested_class",
     "named": true,
-    "fields": {},
+    "fields": {
+      "closing": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "]",
+            "named": false
+          }
+        ]
+      },
+      "opening": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "[",
+            "named": false
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": false,
       "required": false,
@@ -11949,6 +13412,16 @@
           }
         ]
       },
+      "operator": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "-",
+            "named": false
+          }
+        ]
+      },
       "start": {
         "multiple": true,
         "required": false,
@@ -11989,6 +13462,16 @@
           }
         ]
       },
+      "operator": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "-",
+            "named": false
+          }
+        ]
+      },
       "start": {
         "multiple": false,
         "required": false,
@@ -12022,16 +13505,17 @@
   {
     "type": "regex_pattern",
     "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": false,
-      "types": [
-        {
-          "type": "regex_alternative",
-          "named": true
-        }
-      ]
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "regex_disjunction",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
@@ -12062,13 +13546,44 @@
             "named": true
           }
         ]
+      },
+      "closing": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": ")",
+            "named": false
+          }
+        ]
+      },
+      "opening": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "(",
+            "named": false
+          }
+        ]
       }
     }
   },
   {
     "type": "regex_quantifier",
     "named": true,
-    "fields": {},
+    "fields": {
+      "modifier": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "?",
+            "named": false
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": false,
       "required": true,
@@ -12084,6 +13599,16 @@
     "type": "regex_quantifier_prefix",
     "named": true,
     "fields": {
+      "closing": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "}",
+            "named": false
+          }
+        ]
+      },
       "count": {
         "multiple": false,
         "required": false,
@@ -12111,6 +13636,34 @@
           {
             "type": "regex_decimal_digits",
             "named": true
+          }
+        ]
+      },
+      "opening": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "{",
+            "named": false
+          }
+        ]
+      },
+      "operator": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "*",
+            "named": false
+          },
+          {
+            "type": "+",
+            "named": false
+          },
+          {
+            "type": "?",
+            "named": false
           }
         ]
       }
@@ -12184,32 +13737,53 @@
   {
     "type": "regex_reg_exp_unicode_escape_sequence",
     "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": true,
-      "types": [
-        {
-          "type": "regex_code_point",
-          "named": true
-        },
-        {
-          "type": "regex_hex4_digits",
-          "named": true
-        },
-        {
-          "type": "regex_hex_lead_surrogate",
-          "named": true
-        },
-        {
-          "type": "regex_hex_non_surrogate",
-          "named": true
-        },
-        {
-          "type": "regex_hex_trail_surrogate",
-          "named": true
-        }
-      ]
+    "fields": {
+      "closing": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "}",
+            "named": false
+          }
+        ]
+      },
+      "digits": {
+        "multiple": true,
+        "required": true,
+        "types": [
+          {
+            "type": "regex_code_point",
+            "named": true
+          },
+          {
+            "type": "regex_hex4_digits",
+            "named": true
+          },
+          {
+            "type": "regex_hex_lead_surrogate",
+            "named": true
+          },
+          {
+            "type": "regex_hex_non_surrogate",
+            "named": true
+          },
+          {
+            "type": "regex_hex_trail_surrogate",
+            "named": true
+          }
+        ]
+      },
+      "opening": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "{",
+            "named": false
+          }
+        ]
+      }
     }
   },
   {
@@ -12403,17 +13977,24 @@
   {
     "type": "regex_unicode_property_value_expression",
     "named": true,
-    "fields": {},
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "regex_unicode_property_name",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": true,
       "types": [
         {
           "type": "regex_lone_unicode_property_name_or_value",
-          "named": true
-        },
-        {
-          "type": "regex_unicode_property_name",
           "named": true
         },
         {
@@ -12422,6 +14003,11 @@
         }
       ]
     }
+  },
+  {
+    "type": "regex_unicode_surrogate_pair",
+    "named": true,
+    "fields": {}
   },
   {
     "type": "rest_pattern",
@@ -12441,6 +14027,22 @@
           },
           {
             "type": "object_pattern",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "rest_property",
+    "named": true,
+    "fields": {
+      "argument": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
             "named": true
           }
         ]
@@ -12571,6 +14173,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -12600,6 +14210,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -12711,6 +14325,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -12736,6 +14358,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -12941,6 +14567,14 @@
           "named": true
         },
         {
+          "type": "async_function_expression",
+          "named": true
+        },
+        {
+          "type": "async_generator_expression",
+          "named": true
+        },
+        {
           "type": "await_expression",
           "named": true
         },
@@ -12970,6 +14604,10 @@
         },
         {
           "type": "function_expression",
+          "named": true
+        },
+        {
+          "type": "generator_expression",
           "named": true
         },
         {
@@ -13060,6 +14698,172 @@
     }
   },
   {
+    "type": "shorthand_assignment_pattern",
+    "named": true,
+    "fields": {
+      "left": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "right": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "array",
+            "named": true
+          },
+          {
+            "type": "arrow_function",
+            "named": true
+          },
+          {
+            "type": "as_expression",
+            "named": true
+          },
+          {
+            "type": "assignment_expression",
+            "named": true
+          },
+          {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
+            "type": "await_expression",
+            "named": true
+          },
+          {
+            "type": "bigint",
+            "named": true
+          },
+          {
+            "type": "binary_expression",
+            "named": true
+          },
+          {
+            "type": "boolean",
+            "named": true
+          },
+          {
+            "type": "call_expression",
+            "named": true
+          },
+          {
+            "type": "class_expression",
+            "named": true
+          },
+          {
+            "type": "conditional_expression",
+            "named": true
+          },
+          {
+            "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "import_call",
+            "named": true
+          },
+          {
+            "type": "instantiation_expression",
+            "named": true
+          },
+          {
+            "type": "member_expression",
+            "named": true
+          },
+          {
+            "type": "meta_property",
+            "named": true
+          },
+          {
+            "type": "new_expression",
+            "named": true
+          },
+          {
+            "type": "non_null_expression",
+            "named": true
+          },
+          {
+            "type": "null",
+            "named": true
+          },
+          {
+            "type": "number",
+            "named": true
+          },
+          {
+            "type": "object",
+            "named": true
+          },
+          {
+            "type": "parenthesized_expression",
+            "named": true
+          },
+          {
+            "type": "regex_literal",
+            "named": true
+          },
+          {
+            "type": "satisfies_expression",
+            "named": true
+          },
+          {
+            "type": "string",
+            "named": true
+          },
+          {
+            "type": "tagged_template",
+            "named": true
+          },
+          {
+            "type": "template_string",
+            "named": true
+          },
+          {
+            "type": "this",
+            "named": true
+          },
+          {
+            "type": "type_assertion",
+            "named": true
+          },
+          {
+            "type": "unary_expression",
+            "named": true
+          },
+          {
+            "type": "update_expression",
+            "named": true
+          },
+          {
+            "type": "yield_expression",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "source_file",
     "named": true,
     "root": true,
@@ -13070,6 +14874,14 @@
       "types": [
         {
           "type": "ambient_declaration",
+          "named": true
+        },
+        {
+          "type": "async_function_declaration",
+          "named": true
+        },
+        {
+          "type": "async_generator_declaration",
           "named": true
         },
         {
@@ -13122,6 +14934,10 @@
         },
         {
           "type": "function_declaration",
+          "named": true
+        },
+        {
+          "type": "generator_declaration",
           "named": true
         },
         {
@@ -13224,6 +15040,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -13253,6 +15077,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -13356,6 +15184,14 @@
           "named": true
         },
         {
+          "type": "async_function_declaration",
+          "named": true
+        },
+        {
+          "type": "async_generator_declaration",
+          "named": true
+        },
+        {
           "type": "break_statement",
           "named": true
         },
@@ -13384,6 +15220,10 @@
           "named": true
         },
         {
+          "type": "export_declaration",
+          "named": true
+        },
+        {
           "type": "expression_statement",
           "named": true
         },
@@ -13404,11 +15244,23 @@
           "named": true
         },
         {
+          "type": "generator_declaration",
+          "named": true
+        },
+        {
           "type": "global_declaration",
           "named": true
         },
         {
           "type": "if_statement",
+          "named": true
+        },
+        {
+          "type": "import_alias_declaration",
+          "named": true
+        },
+        {
+          "type": "import_declaration",
           "named": true
         },
         {
@@ -13467,6 +15319,25 @@
     }
   },
   {
+    "type": "static_method",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "decorator",
+          "named": true
+        },
+        {
+          "type": "method_definition",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "string",
     "named": true,
     "fields": {},
@@ -13515,6 +15386,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -13544,6 +15423,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -13646,6 +15529,14 @@
           "named": true
         },
         {
+          "type": "async_function_declaration",
+          "named": true
+        },
+        {
+          "type": "async_generator_declaration",
+          "named": true
+        },
+        {
           "type": "break_statement",
           "named": true
         },
@@ -13674,6 +15565,10 @@
           "named": true
         },
         {
+          "type": "export_declaration",
+          "named": true
+        },
+        {
           "type": "expression_statement",
           "named": true
         },
@@ -13694,11 +15589,23 @@
           "named": true
         },
         {
+          "type": "generator_declaration",
+          "named": true
+        },
+        {
           "type": "global_declaration",
           "named": true
         },
         {
           "type": "if_statement",
+          "named": true
+        },
+        {
+          "type": "import_alias_declaration",
+          "named": true
+        },
+        {
+          "type": "import_declaration",
           "named": true
         },
         {
@@ -13769,6 +15676,14 @@
           "named": true
         },
         {
+          "type": "async_function_declaration",
+          "named": true
+        },
+        {
+          "type": "async_generator_declaration",
+          "named": true
+        },
+        {
           "type": "break_statement",
           "named": true
         },
@@ -13797,6 +15712,10 @@
           "named": true
         },
         {
+          "type": "export_declaration",
+          "named": true
+        },
+        {
           "type": "expression_statement",
           "named": true
         },
@@ -13817,11 +15736,23 @@
           "named": true
         },
         {
+          "type": "generator_declaration",
+          "named": true
+        },
+        {
           "type": "global_declaration",
           "named": true
         },
         {
           "type": "if_statement",
+          "named": true
+        },
+        {
+          "type": "import_alias_declaration",
+          "named": true
+        },
+        {
+          "type": "import_declaration",
           "named": true
         },
         {
@@ -13904,6 +15835,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -13933,6 +15872,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -14054,6 +15997,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "bigint",
             "named": true
           },
@@ -14071,6 +16022,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -14236,6 +16191,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -14265,6 +16228,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -14494,6 +16461,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -14523,6 +16498,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -14997,7 +16976,7 @@
     "fields": {},
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "array_type",
@@ -15103,6 +17082,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -15124,6 +17111,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -15612,7 +17603,7 @@
     "fields": {},
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "type_parameter",
@@ -15830,6 +17821,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -15859,6 +17858,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -15962,6 +17965,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -15983,6 +17994,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -16278,6 +18293,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -16299,6 +18322,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -16448,6 +18475,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -16477,6 +18512,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -16595,6 +18634,14 @@
             "named": true
           },
           {
+            "type": "async_function_declaration",
+            "named": true
+          },
+          {
+            "type": "async_generator_declaration",
+            "named": true
+          },
+          {
             "type": "break_statement",
             "named": true
           },
@@ -16623,6 +18670,10 @@
             "named": true
           },
           {
+            "type": "export_declaration",
+            "named": true
+          },
+          {
             "type": "expression_statement",
             "named": true
           },
@@ -16643,11 +18694,23 @@
             "named": true
           },
           {
+            "type": "generator_declaration",
+            "named": true
+          },
+          {
             "type": "global_declaration",
             "named": true
           },
           {
             "type": "if_statement",
+            "named": true
+          },
+          {
+            "type": "import_alias_declaration",
+            "named": true
+          },
+          {
+            "type": "import_declaration",
             "named": true
           },
           {
@@ -16725,6 +18788,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -16754,6 +18825,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -16861,6 +18936,14 @@
             "named": true
           },
           {
+            "type": "async_function_declaration",
+            "named": true
+          },
+          {
+            "type": "async_generator_declaration",
+            "named": true
+          },
+          {
             "type": "break_statement",
             "named": true
           },
@@ -16889,6 +18972,10 @@
             "named": true
           },
           {
+            "type": "export_declaration",
+            "named": true
+          },
+          {
             "type": "expression_statement",
             "named": true
           },
@@ -16909,11 +18996,23 @@
             "named": true
           },
           {
+            "type": "generator_declaration",
+            "named": true
+          },
+          {
             "type": "global_declaration",
             "named": true
           },
           {
             "type": "if_statement",
+            "named": true
+          },
+          {
+            "type": "import_alias_declaration",
+            "named": true
+          },
+          {
+            "type": "import_declaration",
             "named": true
           },
           {
@@ -16991,6 +19090,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -17020,6 +19127,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -17139,6 +19250,14 @@
             "named": true
           },
           {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "await_expression",
             "named": true
           },
@@ -17168,6 +19287,10 @@
           },
           {
             "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
             "named": true
           },
           {
@@ -17841,10 +19964,6 @@
   },
   {
     "type": "regex_source_character",
-    "named": true
-  },
-  {
-    "type": "regex_unicode_surrogate_pair",
     "named": true
   },
   {

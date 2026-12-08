@@ -15,6 +15,46 @@ f<T>(x);
         (identifier)))))
 
 ==================
+Explicit empty type arguments belong to their call, instantiation or type reference
+==================
+f<>(x);
+const v = f< /*empty*/ >;
+type R = G<H<>>;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (call_expression
+      function: (identifier)
+      type_arguments: (type_arguments)
+      arguments: (arguments
+        (identifier))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (instantiation_expression
+        expression: (identifier)
+        type_arguments: (type_arguments
+          (comment)))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (generic_type
+      name: (type_identifier)
+      type_arguments: (type_arguments
+        (generic_type
+          name: (type_identifier)
+          type_arguments: (type_arguments))))))
+
+==================
+A comma cannot stand alone in a type argument list
+:error
+==================
+f<,>(x);
+
+---
+
+==================
 Nested generic types close independently
 ==================
 type X = F<G<T>>;
@@ -48,6 +88,77 @@ a < b; a >> b;
     expression: (binary_expression
       left: (identifier)
       right: (identifier))))
+
+==================
+Declarations and type signatures retain explicit empty type parameter lists
+==================
+type A<> = number;
+interface I<> {}
+class C<> {}
+function f<>() {}
+type Factory = new <>() => <>() => I;
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    type_parameters: (type_parameters)
+    value: (predefined_type))
+  (interface_declaration
+    name: (type_identifier)
+    type_parameters: (type_parameters)
+    body: (object_type))
+  (class_declaration
+    name: (identifier)
+    type_parameters: (type_parameters)
+    body: (class_body))
+  (function_declaration
+    name: (identifier)
+    type_parameters: (type_parameters)
+    parameters: (formal_parameters)
+    body: (statement_block))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (constructor_type
+      type_parameters: (type_parameters)
+      parameters: (formal_parameters)
+      return_type: (function_type
+        type_parameters: (type_parameters)
+        parameters: (formal_parameters)
+        return_type: (type_identifier)))))
+
+==================
+An arrow expression requires a parameter inside its opening angles
+:error
+==================
+const f = <>() => 1;
+
+---
+
+==================
+An async arrow expression requires a parameter inside its opening angles
+:error
+==================
+const f = async <>() => 1;
+
+---
+
+==================
+A trailing comma requires a preceding type parameter
+:error
+==================
+function f<,>() {}
+
+---
+
+==================
+A generic arrow cannot start its type parameter list with in
+:error
+==================
+x = <in T>(x: T) => x;
+
+---
 
 ==================
 A generic arrow binds a type parameter and a typed parameter
@@ -136,19 +247,24 @@ tag<T>`ok`;
           constructor: (member_expression
             object: (identifier)
             property: (identifier))
-          type_arguments: (type_arguments (type_identifier))
-          arguments: (arguments (identifier)))
+          type_arguments: (type_arguments
+            (type_identifier))
+          arguments: (arguments
+            (identifier)))
         property: (identifier))
       arguments: (arguments)))
   (expression_statement
     expression: (new_expression
       constructor: (identifier)
-      type_arguments: (type_arguments (type_identifier))))
+      type_arguments: (type_arguments
+        (type_identifier))))
   (expression_statement
     expression: (tagged_template
       tag: (identifier)
-      type_arguments: (type_arguments (type_identifier))
-      template: (template_string (template_content)))))
+      type_arguments: (type_arguments
+        (type_identifier))
+      template: (template_string
+        (template_content)))))
 
 ==================
 A call may start its type arguments on the next line
@@ -162,8 +278,10 @@ f
   (expression_statement
     expression: (call_expression
       function: (identifier)
-      type_arguments: (type_arguments (type_identifier))
-      arguments: (arguments (identifier)))))
+      type_arguments: (type_arguments
+        (type_identifier))
+      arguments: (arguments
+        (identifier)))))
 
 ==================
 An optional property chain cannot be the constructor of new
@@ -194,11 +312,17 @@ f<<T>(x: T) => T>(v);
       function: (identifier)
       type_arguments: (type_arguments
         (function_type
-          type_parameters: (type_parameters (type_parameter name: (type_identifier)))
+          type_parameters: (type_parameters
+            (type_parameter
+              name: (type_identifier)))
           parameters: (formal_parameters
-            (typed_parameter name: (identifier) type: (type_annotation (type_identifier))))
+            (typed_parameter
+              name: (identifier)
+              type: (type_annotation
+                (type_identifier))))
           return_type: (type_identifier)))
-      arguments: (arguments (identifier)))))
+      arguments: (arguments
+        (identifier)))))
 
 ==================
 Adjacent angles shift before a comparison and separated angles allow an assertion
@@ -211,12 +335,16 @@ a < <T>x;
 (source_file
   (expression_statement
     expression: (binary_expression
-      left: (binary_expression left: (identifier) right: (identifier))
+      left: (binary_expression
+        left: (identifier)
+        right: (identifier))
       right: (identifier)))
   (expression_statement
     expression: (binary_expression
       left: (identifier)
-      right: (type_assertion type: (type_identifier) expression: (identifier)))))
+      right: (type_assertion
+        type: (type_identifier)
+        expression: (identifier)))))
 
 ==================
 An adjacent equals sign completes a comparison after an apparent type argument
@@ -228,7 +356,9 @@ f<T>=x;
 (source_file
   (expression_statement
     expression: (binary_expression
-      left: (binary_expression left: (identifier) right: (identifier))
+      left: (binary_expression
+        left: (identifier)
+        right: (identifier))
       right: (identifier))))
 
 ==================
@@ -247,33 +377,42 @@ f<T>?.5:1;
   (expression_statement
     expression: (instantiation_expression
       expression: (identifier)
-      type_arguments: (type_arguments (type_identifier))))
-  (expression_statement expression: (update_expression argument: (identifier)))
+      type_arguments: (type_arguments
+        (type_identifier))))
+  (expression_statement
+    expression: (update_expression
+      argument: (identifier)))
   (expression_statement
     expression: (assignment_expression
       left: (instantiation_expression
         expression: (identifier)
-        type_arguments: (type_arguments (type_identifier)))
+        type_arguments: (type_arguments
+          (type_identifier)))
       right: (identifier)))
   (expression_statement
     expression: (binary_expression
       left: (instantiation_expression
         expression: (identifier)
-        type_arguments: (type_arguments (type_identifier)))
+        type_arguments: (type_arguments
+          (type_identifier)))
       right: (identifier)))
   (expression_statement
     expression: (binary_expression
       left: (instantiation_expression
         expression: (identifier)
-        type_arguments: (type_arguments (type_identifier)))
+        type_arguments: (type_arguments
+          (type_identifier)))
       right: (identifier)))
   (expression_statement
     expression: (conditional_expression
       condition: (instantiation_expression
         expression: (identifier)
-        type_arguments: (type_arguments (type_identifier)))
-      consequence: (number (decimal_digits))
-      alternative: (number (decimal_digits)))))
+        type_arguments: (type_arguments
+          (type_identifier)))
+      consequence: (number
+        (decimal_digits))
+      alternative: (number
+        (decimal_digits)))))
 
 ==================
 A division assignment on the same line cannot follow type arguments
@@ -312,13 +451,19 @@ a?.b!`t`;
   (expression_statement
     expression: (tagged_template
       tag: (non_null_expression
-        expression: (member_expression object: (identifier) property: (identifier)))
-      template: (template_string (template_content))))
+        expression: (member_expression
+          object: (identifier)
+          property: (identifier)))
+      template: (template_string
+        (template_content))))
   (expression_statement
     expression: (tagged_template
       tag: (parenthesized_expression
-        (member_expression object: (identifier) property: (identifier)))
-      template: (template_string (template_content)))))
+        (member_expression
+          object: (identifier)
+          property: (identifier)))
+      template: (template_string
+        (template_content)))))
 
 ==================
 Nested generic type arguments end an expression before a line break
@@ -337,18 +482,22 @@ y;
       type_arguments: (type_arguments
         (generic_type
           name: (type_identifier)
-          type_arguments: (type_arguments (type_identifier)))
+          type_arguments: (type_arguments
+            (type_identifier)))
         (type_identifier))))
-  (expression_statement expression: (identifier))
+  (expression_statement
+    expression: (identifier))
   (expression_statement
     expression: (instantiation_expression
       expression: (identifier)
       type_arguments: (type_arguments
         (type_query
           name: (identifier)
-          type_arguments: (type_arguments (type_identifier)))
+          type_arguments: (type_arguments
+            (type_identifier)))
         (type_identifier))))
-  (expression_statement expression: (identifier)))
+  (expression_statement
+    expression: (identifier)))
 
 ==================
 A type assertion cannot open with a shift operator
@@ -357,3 +506,173 @@ A type assertion cannot open with a shift operator
 <<T>(x: T) => T>x;
 
 ---
+
+==================
+A committed type argument list cannot become comparisons inside parentheses
+:error
+==================
+const value = (f<T>
+x);
+
+---
+
+==================
+Same-line operands and expression-only angle contents remain comparisons
+==================
+(f<T> x);
+(a < b + c >
+x);
+(a++ < T >
+x);
+
+---
+
+(source_file
+  (expression_statement
+    expression: (parenthesized_expression
+      (binary_expression
+        left: (binary_expression
+          left: (identifier)
+          right: (identifier))
+        right: (identifier))))
+  (expression_statement
+    expression: (parenthesized_expression
+      (binary_expression
+        left: (binary_expression
+          left: (identifier)
+          right: (binary_expression
+            left: (identifier)
+            right: (identifier)))
+        right: (identifier))))
+  (expression_statement
+    expression: (parenthesized_expression
+      (binary_expression
+        left: (binary_expression
+          left: (update_expression
+            argument: (identifier))
+          right: (identifier))
+        right: (identifier)))))
+
+==================
+A type reference in an assertion commits to its same-line type arguments
+:error
+==================
+(x as A<T> x);
+
+---
+
+==================
+A generic call in an optional chain cannot become a comparison before a tag
+:error
+==================
+a?.b<T>(arg)`template`;
+
+---
+
+==================
+An async generic arrow can share its opening angle with a generic call
+==================
+const identity = async<T>(x: T) => x;
+
+---
+
+(source_file
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (arrow_function
+        type_parameters: (type_parameters
+          (type_parameter
+            name: (type_identifier)))
+        parameters: (formal_parameters
+          (typed_parameter
+            name: (identifier)
+            type: (type_annotation
+              (type_identifier))))
+        body: (identifier)))))
+
+==================
+An incomplete constructor type retains its error after the type arguments commit
+:error
+==================
+const value = (f<new C>
+x);
+
+---
+
+==================
+An argument list on new or a same-line operand keeps the comparison
+==================
+(f<new C()>
+x);
+(f<new C> x);
+
+---
+
+(source_file
+  (expression_statement
+    expression: (parenthesized_expression
+      (binary_expression
+        left: (binary_expression
+          left: (identifier)
+          right: (new_expression
+            constructor: (identifier)
+            arguments: (arguments)))
+        right: (identifier))))
+  (expression_statement
+    expression: (parenthesized_expression
+      (binary_expression
+        left: (binary_expression
+          left: (identifier)
+          right: (new_expression
+            constructor: (identifier)))
+        right: (identifier)))))
+
+==================
+A committed generic call retains the error in an escaped predefined type
+:error
+==================
+f<\u0061ny>(x);
+
+---
+
+==================
+Expression type argument starters use the current await context
+==================
+f<await[]>(x);
+f<F<await>>(x);
+function g() { f<await[]>(x); }
+
+---
+
+(source_file
+  (expression_statement
+    expression: (binary_expression
+      left: (binary_expression
+        left: (identifier)
+        right: (await_expression
+          argument: (array)))
+      right: (parenthesized_expression
+        (identifier))))
+  (expression_statement
+    expression: (call_expression
+      function: (identifier)
+      type_arguments: (type_arguments
+        (generic_type
+          name: (type_identifier)
+          type_arguments: (type_arguments
+            (type_identifier))))
+      arguments: (arguments
+        (identifier))))
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (expression_statement
+        expression: (call_expression
+          function: (identifier)
+          type_arguments: (type_arguments
+            (array_type
+              element: (type_identifier)))
+          arguments: (arguments
+            (identifier)))))))

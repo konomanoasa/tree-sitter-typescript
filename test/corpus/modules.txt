@@ -1,4 +1,48 @@
 ==================
+If branches directly own static import and export declarations
+==================
+if (ok) import x from "m"; else export const y = 1;
+
+---
+
+(source_file
+  (if_statement
+    condition: (identifier)
+    consequence: (import_declaration
+      clause: (import_clause
+        (identifier))
+      source: (string
+        (string_content)))
+    alternative: (export_declaration
+      declaration: (lexical_declaration
+        (variable_declarator
+          name: (identifier)
+          value: (number
+            (decimal_digits)))))))
+
+==================
+A function block distinguishes an import alias from a dynamic import
+==================
+function f() { import A = require("m"); import("m"); }
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (import_alias_declaration
+        name: (identifier)
+        value: (external_module_reference
+          source: (string
+            (string_content))))
+      (expression_statement
+        expression: (import_call
+          source: (string
+            (string_content)))))))
+
+==================
 Only the first import specifier has a type modifier
 ==================
 import { type T, x } from "m";
@@ -102,11 +146,39 @@ declare module "m" { global { interface Window {} } }
 (source_file
   (ambient_declaration
     declaration: (namespace_declaration
-      name: (string (string_content))
+      name: (string
+        (string_content))
       body: (namespace_body
         (global_declaration
           body: (namespace_body
-            (interface_declaration name: (type_identifier) body: (object_type))))))))
+            (interface_declaration
+              name: (type_identifier)
+              body: (object_type))))))))
+
+==================
+A line break before the body preserves a global declaration
+==================
+global
+{}
+
+---
+
+(source_file
+  (global_declaration
+    body: (namespace_body)))
+
+==================
+A semicolon after global leaves the following block as a separate statement
+==================
+global;
+{}
+
+---
+
+(source_file
+  (expression_statement
+    expression: (identifier))
+  (statement_block))
 
 ==================
 A namespace path accepts reserved words and an import alias may start with require
@@ -119,9 +191,15 @@ import y = require;
 
 (source_file
   (namespace_declaration
-    name: (nested_type_identifier module: (type_identifier) name: (type_identifier))
+    name: (nested_type_identifier
+      module: (type_identifier)
+      name: (type_identifier))
     body: (namespace_body))
   (import_alias_declaration
     name: (identifier)
-    value: (nested_type_identifier module: (type_identifier) name: (type_identifier)))
-  (import_alias_declaration name: (identifier) value: (type_identifier)))
+    value: (nested_type_identifier
+      module: (type_identifier)
+      name: (type_identifier)))
+  (import_alias_declaration
+    name: (identifier)
+    value: (type_identifier)))

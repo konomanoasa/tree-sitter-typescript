@@ -140,16 +140,25 @@ interface I {
     body: (object_type
       (property_signature
         name: (identifier)
-        type: (type_annotation (type_identifier)))
+        type: (type_annotation
+          (type_identifier)))
       (index_signature
         name: (identifier)
-        index: (type_annotation (predefined_type))
-        type: (type_annotation (type_identifier)))
+        index: (type_annotation
+          (predefined_type))
+        type: (type_annotation
+          (type_identifier)))
       (call_signature
-        type_parameters: (type_parameters (type_parameter name: (type_identifier)))
+        type_parameters: (type_parameters
+          (type_parameter
+            name: (type_identifier)))
         parameters: (formal_parameters
-          (typed_parameter name: (identifier) type: (type_annotation (type_identifier))))
-        return_type: (type_annotation (type_identifier))))))
+          (typed_parameter
+            name: (identifier)
+            type: (type_annotation
+              (type_identifier))))
+        return_type: (type_annotation
+          (type_identifier))))))
 
 ==================
 Conditional and inferred constraints each belong to their own type
@@ -163,7 +172,8 @@ type B = T extends infer U extends string ? U : never;
   (type_alias_declaration
     name: (type_identifier)
     value: (conditional_type
-      check: (infer_type name: (type_identifier))
+      check: (infer_type
+        name: (type_identifier))
       extends: (predefined_type)
       consequence: (type_identifier)
       alternative: (predefined_type)))
@@ -171,7 +181,9 @@ type B = T extends infer U extends string ? U : never;
     name: (type_identifier)
     value: (conditional_type
       check: (type_identifier)
-      extends: (infer_type name: (type_identifier) constraint: (predefined_type))
+      extends: (infer_type
+        name: (type_identifier)
+        constraint: (predefined_type))
       consequence: (type_identifier)
       alternative: (predefined_type))))
 
@@ -197,13 +209,15 @@ type B = { [K in T]: U; };
     value: (mapped_type
       name: (type_identifier)
       source: (type_identifier)
-      type: (type_annotation (type_identifier))))
+      type: (type_annotation
+        (type_identifier))))
   (type_alias_declaration
     name: (type_identifier)
     value: (mapped_type
       name: (type_identifier)
       source: (type_identifier)
-      type: (type_annotation (type_identifier)))))
+      type: (type_annotation
+        (type_identifier)))))
 
 ==================
 A get keyword in a type member may precede its name on the next line
@@ -221,8 +235,8 @@ interface I {
     body: (object_type
       (method_signature
         name: (identifier)
-        parameters: (formal_parameters)
-        return_type: (type_annotation (type_identifier))))))
+        return_type: (type_annotation
+          (type_identifier))))))
 
 ==================
 A readonly type operator and a readonly parameter share a parenthesized start
@@ -238,28 +252,42 @@ type D = (readonly: unknown) => readonly is T;
   (type_alias_declaration
     name: (type_identifier)
     value: (parenthesized_type
-      (type_operator type: (array_type element: (predefined_type)))))
+      (type_operator
+        type: (array_type
+          element: (predefined_type)))))
   (type_alias_declaration
     name: (type_identifier)
     value: (function_type
       parameters: (formal_parameters
         (parameter_property
           name: (identifier)
-          type: (type_annotation (type_identifier))))
+          type: (type_annotation
+            (type_identifier))))
       return_type: (predefined_type)))
   (type_alias_declaration
     name: (type_identifier)
     value: (function_type
       parameters: (formal_parameters
-        (typed_parameter name: (identifier) type: (type_annotation (type_identifier)))
-        (typed_parameter name: (identifier) type: (type_annotation (type_identifier))))
+        (typed_parameter
+          name: (identifier)
+          type: (type_annotation
+            (type_identifier)))
+        (typed_parameter
+          name: (identifier)
+          type: (type_annotation
+            (type_identifier))))
       return_type: (predefined_type)))
   (type_alias_declaration
     name: (type_identifier)
     value: (function_type
       parameters: (formal_parameters
-        (typed_parameter name: (identifier) type: (type_annotation (predefined_type))))
-      return_type: (type_predicate parameter: (identifier) type: (type_identifier)))))
+        (typed_parameter
+          name: (identifier)
+          type: (type_annotation
+            (predefined_type))))
+      return_type: (type_predicate
+        parameter: (identifier)
+        type: (type_identifier)))))
 
 ==================
 A readonly parameter in a function type requires its name on the same line
@@ -287,7 +315,9 @@ class C implements string<T>, any {}
     (variable_declarator
       name: (identifier)
       type: (type_annotation
-        (nested_type_identifier module: (type_identifier) name: (type_identifier)))))
+        (nested_type_identifier
+          module: (type_identifier)
+          name: (type_identifier)))))
   (lexical_declaration
     (variable_declarator
       name: (identifier)
@@ -296,9 +326,13 @@ class C implements string<T>, any {}
           name: (nested_type_identifier
             module: (type_identifier)
             name: (type_identifier))
-          type_arguments: (type_arguments (type_identifier))))))
+          type_arguments: (type_arguments
+            (type_identifier))))))
   (lexical_declaration
-    (variable_declarator name: (identifier) type: (type_annotation (type_identifier))))
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (type_identifier))))
   (lexical_declaration
     (variable_declarator
       name: (identifier)
@@ -310,7 +344,8 @@ class C implements string<T>, any {}
     name: (identifier)
     implements: (generic_type
       name: (type_identifier)
-      type_arguments: (type_arguments (type_identifier)))
+      type_arguments: (type_arguments
+        (type_identifier)))
     implements: (type_identifier)
     body: (class_body)))
 
@@ -324,17 +359,22 @@ let c: intrinsic<T>;
 ---
 
 (source_file
-  (type_alias_declaration name: (type_identifier) value: (predefined_type))
   (type_alias_declaration
     name: (type_identifier)
-    value: (nested_type_identifier module: (type_identifier) name: (type_identifier)))
+    value: (predefined_type))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (nested_type_identifier
+      module: (type_identifier)
+      name: (type_identifier)))
   (lexical_declaration
     (variable_declarator
       name: (identifier)
       type: (type_annotation
         (generic_type
           name: (type_identifier)
-          type_arguments: (type_arguments (type_identifier)))))))
+          type_arguments: (type_arguments
+            (type_identifier)))))))
 
 ==================
 An intrinsic type alias value cannot continue
@@ -356,18 +396,28 @@ const f = <out>x;
 (source_file
   (type_alias_declaration
     name: (type_identifier)
-    type_parameters: (type_parameters (type_parameter name: (type_identifier)))
-    value: (literal_type (number (decimal_digits))))
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    value: (literal_type
+      (number
+        (decimal_digits))))
   (type_alias_declaration
     name: (type_identifier)
     type_parameters: (type_parameters
-      (type_parameter name: (type_identifier))
-      (type_parameter name: (type_identifier)))
-    value: (literal_type (number (decimal_digits))))
+      (type_parameter
+        name: (type_identifier))
+      (type_parameter
+        name: (type_identifier)))
+    value: (literal_type
+      (number
+        (decimal_digits))))
   (lexical_declaration
     (variable_declarator
       name: (identifier)
-      value: (type_assertion type: (type_identifier) expression: (identifier)))))
+      value: (type_assertion
+        type: (type_identifier)
+        expression: (identifier)))))
 
 ==================
 A type parameter modifier requires its name on the same line
@@ -393,18 +443,24 @@ function h(): asserts {}
     name: (identifier)
     parameters: (formal_parameters)
     return_type: (type_annotation
-      (type_predicate parameter: (identifier) type: (type_identifier)))
+      (type_predicate
+        parameter: (identifier)
+        type: (type_identifier)))
     body: (statement_block))
   (function_declaration
     name: (identifier)
-    parameters: (formal_parameters (identifier))
+    parameters: (formal_parameters
+      (identifier))
     return_type: (type_annotation
-      (asserts_predicate parameter: (identifier) type: (type_identifier)))
+      (asserts_predicate
+        parameter: (identifier)
+        type: (type_identifier)))
     body: (statement_block))
   (function_declaration
     name: (identifier)
     parameters: (formal_parameters)
-    return_type: (type_annotation (type_identifier))
+    return_type: (type_annotation
+      (type_identifier))
     body: (statement_block)))
 
 ==================
@@ -440,18 +496,26 @@ type H = ({ a });
     value: (function_type
       parameters: (formal_parameters
         (typed_parameter
-          name: (object_pattern (identifier))
-          type: (type_annotation (type_identifier))))
+          name: (object_pattern
+            (identifier))
+          type: (type_annotation
+            (type_identifier))))
       return_type: (type_identifier)))
   (type_alias_declaration
     name: (type_identifier)
     value: (function_type
       parameters: (formal_parameters
-        (object_pattern (pair_pattern name: (identifier) value: (identifier))))
+        (object_pattern
+          (pair_pattern
+            name: (identifier)
+            value: (identifier))))
       return_type: (type_identifier)))
   (type_alias_declaration
     name: (type_identifier)
-    value: (parenthesized_type (object_type (property_signature name: (identifier))))))
+    value: (parenthesized_type
+      (object_type
+        (property_signature
+          name: (identifier))))))
 
 ==================
 An object type rejects an empty member
@@ -474,8 +538,10 @@ type X = { [await: string]: T };
     value: (object_type
       (index_signature
         name: (identifier)
-        index: (type_annotation (predefined_type))
-        type: (type_annotation (type_identifier))))))
+        index: (type_annotation
+          (predefined_type))
+        type: (type_annotation
+          (type_identifier))))))
 
 ==================
 A modifier word can name a type where a type may start
@@ -497,14 +563,19 @@ type Y = (override[]);
   (type_alias_declaration
     name: (type_identifier)
     value: (parenthesized_type
-      (nested_type_identifier module: (type_identifier) name: (type_identifier))))
+      (nested_type_identifier
+        module: (type_identifier)
+        name: (type_identifier))))
   (expression_statement
     expression: (type_assertion
-      type: (array_type element: (type_identifier))
+      type: (array_type
+        element: (type_identifier))
       expression: (identifier)))
   (type_alias_declaration
     name: (type_identifier)
-    value: (parenthesized_type (array_type element: (type_identifier)))))
+    value: (parenthesized_type
+      (array_type
+        element: (type_identifier)))))
 
 ==================
 A contextual keyword can name a type where a parameter name may start
@@ -519,16 +590,22 @@ let x: [async[]];
   (function_declaration
     name: (identifier)
     parameters: (formal_parameters)
-    return_type: (type_annotation (type_identifier))
+    return_type: (type_annotation
+      (type_identifier))
     body: (statement_block))
   (type_alias_declaration
     name: (type_identifier)
     value: (parenthesized_type
-      (union_type left: (type_identifier) right: (type_identifier))))
+      (union_type
+        left: (type_identifier)
+        right: (type_identifier))))
   (lexical_declaration
     (variable_declarator
       name: (identifier)
-      type: (type_annotation (tuple_type (array_type element: (type_identifier)))))))
+      type: (type_annotation
+        (tuple_type
+          (array_type
+            element: (type_identifier)))))))
 
 ==================
 An arrow function return type reads parameters before an arrow as a function type
@@ -544,13 +621,23 @@ x = a ? (b): (c) => T => d : e;
       right: (conditional_expression
         condition: (identifier)
         consequence: (arrow_function
-          parameters: (formal_parameters (identifier))
+          parameters: (formal_parameters
+            (identifier))
           return_type: (type_annotation
             (function_type
-              parameters: (formal_parameters (identifier))
+              parameters: (formal_parameters
+                (identifier))
               return_type: (type_identifier)))
           body: (identifier))
         alternative: (identifier)))))
+
+==================
+An arrow returning a function requires its own arrow after the function type
+:error
+==================
+x = (b): (c) => d;
+
+---
 
 ==================
 An escaped intrinsic is not the intrinsic keyword
@@ -559,3 +646,176 @@ An escaped intrinsic is not the intrinsic keyword
 type X = \u0069ntrinsic;
 
 ---
+
+==================
+An escaped predefined type is invalid as a standalone type
+:error
+==================
+let value: \u0061ny;
+
+---
+
+==================
+A line break after readonly cannot introduce a getter in an interface
+:error
+==================
+interface I { readonly
+  get value(): T }
+
+---
+
+==================
+A multiline comment after readonly cannot introduce a setter in an object type
+:error
+==================
+type I = { readonly /* split
+  */ set value(x: T) };
+
+---
+
+==================
+Readonly methods, member names and explicitly separated accessors
+==================
+interface I {
+  readonly a(): T;
+  readonly
+  get(): T;
+  readonly; get b(): T;
+}
+
+---
+
+(source_file
+  (interface_declaration
+    name: (type_identifier)
+    body: (object_type
+      (method_signature
+        name: (identifier)
+        parameters: (formal_parameters)
+        return_type: (type_annotation
+          (type_identifier)))
+      (property_signature
+        name: (identifier))
+      (method_signature
+        name: (identifier)
+        parameters: (formal_parameters)
+        return_type: (type_annotation
+          (type_identifier)))
+      (property_signature
+        name: (identifier))
+      (method_signature
+        name: (identifier)
+        return_type: (type_annotation
+          (type_identifier))))))
+
+==================
+Bindings and qualified type names accept the same escaped spelling
+==================
+let \u0061ny: \u0061ny.T;
+
+---
+
+(source_file
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (nested_type_identifier
+          module: (type_identifier)
+          name: (type_identifier))))))
+
+==================
+An object type keeps its index name inside an async function
+==================
+async function f() { type X = { [await: string]: T }; }
+
+---
+
+(source_file
+  (async_function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (type_alias_declaration
+        name: (type_identifier)
+        value: (object_type
+          (index_signature
+            name: (identifier)
+            index: (type_annotation
+              (predefined_type))
+            type: (type_annotation
+              (type_identifier))))))))
+
+==================
+Strict-mode binding names, yield type references and a yield expression in a generator
+==================
+export {};
+let package = 1;
+type T = yield;
+function* g() {
+  type R = yield;
+  yield 1;
+}
+
+---
+
+(source_file
+  (export_declaration
+    clause: (named_exports))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (number
+        (decimal_digits))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (type_identifier))
+  (generator_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (type_alias_declaration
+        name: (type_identifier)
+        value: (type_identifier))
+      (expression_statement
+        expression: (yield_expression
+          argument: (number
+            (decimal_digits)))))))
+
+==================
+Reserved words in type annotations, type queries, operator operands and type arguments
+==================
+let value: break;
+type Query = typeof break;
+type Keys = keyof new;
+type Arguments = F<function, (in)>;
+type Group = (break);
+
+---
+
+(source_file
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (type_identifier))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (type_query
+      name: (identifier)))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (type_operator
+      type: (type_identifier)))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (generic_type
+      name: (type_identifier)
+      type_arguments: (type_arguments
+        (type_identifier)
+        (parenthesized_type
+          (type_identifier)))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (parenthesized_type
+      (type_identifier))))

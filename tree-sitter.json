@@ -10,7 +10,7 @@
       "highlights": "queries/highlights.scm",
       "external-files": [
         "src/tokens.h",
-        "unicode/identifiers.js",
+        "unicode/characters.js",
         "unicode/properties.json",
         "unicode/ranges.js"
       ]

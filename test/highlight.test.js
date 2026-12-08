@@ -8,8 +8,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test from "node:test";
+import { test } from "node:test";
+import { typescript as language } from "@konomanoasa/tree-sitter-typescript";
+import Parser from "tree-sitter";
 import { root, run } from "./support/build.js";
+import { createParser } from "./support/parser.js";
 
 test("the CLI selects TypeScript for .ts and highlights type, value and contextual keyword roles", () => {
   using scratch = mkdtempDisposableSync(
@@ -34,6 +37,68 @@ test("the CLI selects TypeScript for .ts and highlights type, value and contextu
   writeFileSync(captures, `${names.join("\n")}\n`);
   const path = join(scratch.path, "example.ts");
   const segments = [
+    ["declare", "keyword.type"],
+    [" "],
+    ["global", "keyword.type"],
+    [" "],
+    ["{}", "punctuation.bracket"],
+    ["\n"],
+    ["type", "keyword.type"],
+    [" "],
+    ["I", "type.definition"],
+    [" "],
+    ["=", "operator"],
+    [" "],
+    ["intrinsic", "type.builtin"],
+    [";", "punctuation.delimiter"],
+    ["\n"],
+    ["function", "keyword.function"],
+    [" "],
+    ["f", "function"],
+    ["(", "punctuation.bracket"],
+    ["x", "variable.parameter"],
+    [":", "punctuation.delimiter"],
+    [" "],
+    ["unknown", "type.builtin"],
+    [")", "punctuation.bracket"],
+    [":", "punctuation.delimiter"],
+    [" "],
+    ["x", "variable"],
+    [" "],
+    ["is", "keyword.operator"],
+    [" "],
+    ["T", "type"],
+    [" "],
+    ["{", "punctuation.bracket"],
+    [" "],
+    ["return", "keyword.return"],
+    [" "],
+    ["true", "boolean"],
+    [";", "punctuation.delimiter"],
+    [" "],
+    ["}", "punctuation.bracket"],
+    ["\n"],
+    ["async", "keyword.modifier"],
+    [" "],
+    ["function", "keyword.function"],
+    ["*", "operator"],
+    [" "],
+    ["items", "function"],
+    ["(){}", "punctuation.bracket"],
+    ["\n"],
+    ["class", "keyword"],
+    [" "],
+    ["C", "type.definition"],
+    ["{", "punctuation.bracket"],
+    ["static", "keyword.modifier"],
+    [" "],
+    ["set", "keyword.modifier"],
+    [" "],
+    ["x", "function.method"],
+    ["(", "punctuation.bracket"],
+    ["v", "variable.parameter"],
+    ["){}}", "punctuation.bracket"],
+    ["\n"],
     ["import", "keyword.import"],
     [" "],
     ["{", "punctuation.bracket"],
@@ -168,4 +233,55 @@ test("the CLI selects TypeScript for .ts and highlights type, value and contextu
       [...text].map((char) => [char, capture]),
     ),
   );
+});
+
+test("built-in types select only the keyword or the standalone type leaf", () => {
+  const parser = createParser();
+  const query = new Parser.Query(language, language.HIGHLIGHTS_QUERY);
+  const source = "type A = number;\ntype B = intrinsic;\ntype C = intrinsic.T;";
+  assert.deepEqual(
+    query
+      .captures(parser.parse(source).rootNode)
+      .filter(({ name }) => name === "type.builtin")
+      .map(({ node }) => [node.text, node.childCount]),
+    [
+      ["number", 0],
+      ["intrinsic", 0],
+    ],
+  );
+});
+
+test("a bare backslash has no escape role outside a regular expression", () => {
+  const parser = createParser();
+  const query = new Parser.Query(language, language.HIGHLIGHTS_QUERY);
+  for (const [source, expected] of [
+    ["\\", ""],
+    ["/\\n/;", "string.escape"],
+    ["/\\d/;", "character.special"],
+  ]) {
+    const captures = query.captures(parser.parse(source).rootNode);
+    const backslash = captures.findLast(({ node }) => node.text === "\\");
+    assert.equal(backslash?.name ?? "", expected, source);
+  }
+});
+
+test("embedded regular expressions highlight references and repetition counts", () => {
+  const parser = createParser();
+  const query = new Parser.Query(language, language.HIGHLIGHTS_QUERY);
+  for (const flags of ["", "u", "v"]) {
+    const root = parser.parse(`/(?<😀>a)\\1{2}?/${flags};`).rootNode;
+    assert.deepEqual(
+      query
+        .captures(root)
+        .filter(
+          ({ name }) => name === "string.special.symbol" || name === "number",
+        )
+        .map(({ name, node }) => [name, node.text]),
+      [
+        ["string.special.symbol", "\\"],
+        ["string.special.symbol", "1"],
+        ["number", "2"],
+      ],
+    );
+  }
 });

@@ -4,6 +4,48 @@ import { createParser, replace, snapshot } from "./support/parser.js";
 
 for (const { name, source, before, after } of [
   {
+    name: "removing and restoring the module specifier of a conditional import",
+    source: 'if (ok) import x from "m"; else fallback();',
+    before: 'from "m";',
+    after: "from ;",
+  },
+  {
+    name: "changing a reserved word inside nested parentheses rechecks the type argument",
+    source: "type R = F<((/* gap */ function))>;",
+    before: "function",
+    after: "break",
+  },
+  {
+    name: "removing and restoring the quotes around a constructor field reclassifies its name",
+    source: 'class C { "constructor" = 1; }',
+    before: '"constructor"',
+    after: "constructor",
+  },
+  {
+    name: "editing a quoted constructor name switches the body into and out of async context",
+    source: String.raw`class C { async "\u0063onstructor"() { await; } }`,
+    before: String.raw`\u0063`,
+    after: String.raw`\u0064`,
+  },
+  {
+    name: "removing the separator after readonly invalidates the next accessor",
+    source: "interface I { readonly; /*\n*/ get value(): T }",
+    before: "readonly;",
+    after: "readonly",
+  },
+  {
+    name: "an escaped predefined name becomes invalid when its qualification is removed",
+    source: String.raw`let x: \u0061ny.T;`,
+    before: ".T;",
+    after: ";",
+  },
+  {
+    name: "restoring a generic function type after adjacent opening angles restores the call",
+    source: "f<<T>(x: T) => T>(v);",
+    before: "T>",
+    after: "<T>",
+  },
+  {
     name: "nested type arguments recover after restoring the outer closing bracket",
     source: "type X = F<G<T>>;",
     before: ">>;",
@@ -15,6 +57,12 @@ for (const { name, source, before, after } of [
     before: ": T",
     after: ":",
   },
+  {
+    name: "editing the first variance modifier changes whether a generic arrow can start",
+    source: "x = async <out T>(x: T) => x;",
+    before: "out T",
+    after: "in T",
+  },
 ]) {
   test(name, () => {
     const parser = createParser();
@@ -24,7 +72,7 @@ for (const { name, source, before, after } of [
     tree = parser.parse(broken, tree);
     assert.equal(tree.rootNode.hasError, true);
     assert.deepEqual(
-      snapshot(parser.parse(broken).rootNode),
+      snapshot(tree.rootNode),
       snapshot(createParser().parse(broken).rootNode),
     );
     assert.equal(replace(tree, broken, after, before), source);
@@ -36,6 +84,87 @@ for (const { name, source, before, after } of [
     );
   });
 }
+
+test("editing a property changes a pattern into a literal and back without losing the shorthand default", () => {
+  const parser = createParser();
+  let source = "({x = 0, p: a} = y);";
+  let tree = parser.parse(source);
+  for (const [before, after, expected] of [
+    ["p: a", "p: a + b", "object"],
+    ["p: a + b", "p: a", "assignment_object_pattern"],
+  ]) {
+    source = replace(tree, source, before, after);
+    tree = parser.parse(source, tree);
+    const root = tree.rootNode;
+    assert.equal(root.hasError, false, source);
+    const assignment = root.descendantsOfType("assignment_expression")[0];
+    assert.equal(assignment.childForFieldName("left")?.type, expected);
+    assert.equal(
+      root.descendantsOfType("shorthand_assignment_pattern")[0]?.text,
+      "x = 0",
+    );
+    assert.deepEqual(
+      snapshot(root),
+      snapshot(createParser().parse(source).rootNode),
+    );
+  }
+});
+
+test("editing a static setter into a method moves the parameter under formal_parameters", () => {
+  const parser = createParser();
+  let source = "class C { static set value(x: T) {} }";
+  let tree = parser.parse(source);
+  for (const [before, after, isStatic, isSetter] of [
+    ["static set", "set", false, true],
+    ["set value", "value", false, false],
+    ["value", "static set value", true, true],
+  ]) {
+    source = replace(tree, source, before, after);
+    tree = parser.parse(source, tree);
+    const root = tree.rootNode;
+    assert.equal(root.hasError, false, source);
+    const method = root.descendantsOfType("method_definition")[0];
+    assert.equal(
+      method.parent?.type,
+      isStatic ? "static_method" : "class_body",
+    );
+    assert.equal(
+      method.childForFieldName(isSetter ? "parameter" : "parameters")?.text,
+      isSetter ? "x: T" : "(x: T)",
+    );
+    assert.deepEqual(
+      snapshot(root),
+      snapshot(createParser().parse(source).rootNode),
+    );
+  }
+});
+
+test("adding and removing async changes a parameter default and restores the module context", () => {
+  const parser = createParser();
+  let source = "const f = (x = g<await[]>(v)) => x; g<await[]>(v);";
+  let tree = parser.parse(source);
+  for (const { before, after, genericCalls } of [
+    { before: "= (x", after: "= async (x", genericCalls: 0 },
+    { before: "= async (x", after: "= (x", genericCalls: 1 },
+  ]) {
+    source = replace(tree, source, before, after);
+    tree = parser.parse(source, tree);
+    const root = tree.rootNode;
+    assert.equal(root.hasError, false);
+    assert.equal(
+      root.descendantsOfType("call_expression").length,
+      genericCalls,
+    );
+    assert.equal(
+      root.descendantsOfType("await_expression").length,
+      2 - genericCalls,
+    );
+    assert.deepEqual(
+      snapshot(root),
+      snapshot(createParser().parse(source).rootNode),
+    );
+  }
+});
 
 test("changing async restores the enclosing await context across an edit", () => {
   const parser = createParser();
@@ -148,6 +277,92 @@ test("editing the operator after a comment preserves the boundary of a bare inst
     assert.deepEqual(spans, hasInstantiation ? [[14, 18, "f<T>"]] : []);
     assert.deepEqual(
       snapshot(root),
+      snapshot(createParser().parse(source).rootNode),
+    );
+  }
+});
+
+test("edits across the closing angle commit or release expression type arguments", () => {
+  const parser = createParser();
+  let source = "const v = (f<A, B.C> /* */ x);";
+  let tree = parser.parse(source);
+  assert.equal(tree.rootNode.hasError, false);
+  for (const [before, after, hasError] of [
+    ["/* */", "/*\n*/", true],
+    ["B.C", "B + C", false],
+    ["B + C", "B.C", true],
+    ["/*\n*/", "/* */", false],
+  ]) {
+    source = replace(tree, source, before, after);
+    tree = parser.parse(source, tree);
+    assert.equal(tree.rootNode.hasError, hasError, source);
+    assert.deepEqual(
+      snapshot(tree.rootNode),
+      snapshot(createParser().parse(source).rootNode),
+    );
+  }
+});
+
+test("removing the last type argument preserves the angles until they are deleted", () => {
+  const parser = createParser();
+  let source = "f<G<>>(x);";
+  let tree = parser.parse(source);
+  for (const { before, after, expected } of [
+    { before: "<G<>>", after: "<>", expected: "<>" },
+    { before: "<>", after: "", expected: undefined },
+    { before: "f(", after: "f<T>(", expected: "<T>" },
+  ]) {
+    source = replace(tree, source, before, after);
+    tree = parser.parse(source, tree);
+    assert.equal(tree.rootNode.hasError, false, source);
+    const call = tree.rootNode.descendantsOfType("call_expression")[0];
+    assert.equal(call.childForFieldName("type_arguments")?.text, expected);
+    assert.deepEqual(
+      snapshot(tree.rootNode),
+      snapshot(createParser().parse(source).rootNode),
+    );
+  }
+});
+
+test("editing a constructor or its following line break rechecks the type argument decision", () => {
+  const parser = createParser();
+  let source = "const v = (f<new C()> /*\n*/ x);";
+  let tree = parser.parse(source);
+  assert.equal(tree.rootNode.hasError, false);
+  for (const [before, after, hasError] of [
+    ["new C()", "new C", true],
+    ["/*\n*/", "/* */", false],
+    ["/* */", "/*\n*/", true],
+    ["new C", "new C()", false],
+  ]) {
+    source = replace(tree, source, before, after);
+    tree = parser.parse(source, tree);
+    assert.equal(tree.rootNode.hasError, hasError, source);
+    assert.deepEqual(
+      snapshot(tree.rootNode),
+      snapshot(createParser().parse(source).rootNode),
+    );
+  }
+});
+
+test("editing a return type reassigns the arrow to a function type or an expression", () => {
+  const parser = createParser();
+  let source = "x = (b): ({p: T[]}) /* gap */ => d;";
+  let tree = parser.parse(source);
+  assert.equal(tree.rootNode.hasError, false);
+  for (const [before, after, hasError] of [
+    ["T[]", "T", true],
+    ["=> d", "=> d => b", false],
+    ["/* gap */", "/*\ngap */", false],
+    ["=> d => b", "=> d", true],
+    ["T", "T[]", true],
+    ["/*\ngap */", "/* gap */", false],
+  ]) {
+    source = replace(tree, source, before, after);
+    tree = parser.parse(source, tree);
+    assert.equal(tree.rootNode.hasError, hasError, source);
+    assert.deepEqual(
+      snapshot(tree.rootNode),
       snapshot(createParser().parse(source).rootNode),
     );
   }

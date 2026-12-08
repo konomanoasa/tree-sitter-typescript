@@ -174,12 +174,15 @@ function main(args) {
       directory,
       process.platform === "win32" ? "scanner.exe" : "scanner",
     );
+    const parserObject = join(directory, "parser.o");
+    run(clang, ["-std=c17", "-c", "src/parser.c", "-o", parserObject]);
     for (const standard of ["c99", "c17"]) {
       run(clang, [
         `-std=${standard}`,
         ...warnings,
         ...sanitizer,
         contract,
+        parserObject,
         "-o",
         binary,
       ]);

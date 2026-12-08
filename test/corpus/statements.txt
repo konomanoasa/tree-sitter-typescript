@@ -16,6 +16,29 @@ x; }
         expression: (identifier)))))
 
 ==================
+A top-level return keeps its argument in a module
+==================
+export {};
+return 1;
+
+---
+
+(source_file
+  (export_declaration
+    clause: (named_exports))
+  (return_statement
+    argument: (number
+      (decimal_digits))))
+
+==================
+A top-level return expression requires the right operand of addition
+:error
+==================
+return 1 + ;
+
+---
+
+==================
 Script and module declarations share the same root
 ==================
 const x = 1;
@@ -35,6 +58,36 @@ export const y = 2;
         name: (identifier)
         value: (number
           (decimal_digits))))))
+
+==================
+Single-statement declarations, with statements and labelled functions in a module
+==================
+export {};
+if (ok) let x = 1;
+with (obj) {}
+label: function f() {}
+
+---
+
+(source_file
+  (export_declaration
+    clause: (named_exports))
+  (if_statement
+    condition: (identifier)
+    consequence: (lexical_declaration
+      (variable_declarator
+        name: (identifier)
+        value: (number
+          (decimal_digits)))))
+  (with_statement
+    object: (identifier)
+    body: (statement_block))
+  (labelled_statement
+    label: (identifier)
+    body: (function_declaration
+      name: (identifier)
+      parameters: (formal_parameters)
+      body: (statement_block))))
 
 ==================
 Top-level await has a parenthesized operand
@@ -114,14 +167,45 @@ for (let seen = (key in obj); seen; seen--) {}
 
 (source_file
   (for_statement
-    (lexical_declaration
-      (variable_declarator
-        name: (identifier)
-        value: (parenthesized_expression
-          (binary_expression left: (identifier) right: (identifier)))))
+    initializer: (variable_declarator
+      name: (identifier)
+      value: (parenthesized_expression
+        (binary_expression
+          left: (identifier)
+          right: (identifier))))
     condition: (identifier)
-    increment: (update_expression argument: (identifier))
+    update: (update_expression
+      argument: (identifier))
     body: (statement_block)))
+
+==================
+Object shorthand defaults share a node while binding and assignment rest differ
+==================
+const {x = fallback, ...rest} = src;
+({x = fallback, ...rest} = src);
+
+---
+
+(source_file
+  (lexical_declaration
+    (variable_declarator
+      name: (object_pattern
+        (shorthand_assignment_pattern
+          left: (identifier)
+          right: (identifier))
+        (rest_property
+          argument: (identifier)))
+      value: (identifier)))
+  (expression_statement
+    expression: (parenthesized_expression
+      (assignment_expression
+        left: (assignment_object_pattern
+          (shorthand_assignment_pattern
+            left: (identifier)
+            right: (identifier))
+          (assignment_rest
+            argument: (identifier)))
+        right: (identifier)))))
 
 ==================
 A line break cannot replace a semicolon in a classic for header
@@ -163,8 +247,11 @@ Destructuring assignment accepts a member target with a default
           (assignment_pair
             name: (identifier)
             value: (assignment_default
-              left: (member_expression object: (identifier) property: (identifier))
-              right: (number (decimal_digits)))))
+              left: (member_expression
+                object: (identifier)
+                property: (identifier))
+              right: (number
+                (decimal_digits)))))
         right: (identifier)))))
 
 ==================
@@ -196,12 +283,19 @@ x
 ---
 
 (source_file
-  (expression_statement expression: (identifier))
-  (expression_statement expression: (identifier))
-  (expression_statement expression: (identifier))
-  (expression_statement expression: (identifier))
-  (expression_statement expression: (identifier))
-  (expression_statement expression: (unary_expression argument: (identifier))))
+  (expression_statement
+    expression: (identifier))
+  (expression_statement
+    expression: (identifier))
+  (expression_statement
+    expression: (identifier))
+  (expression_statement
+    expression: (identifier))
+  (expression_statement
+    expression: (identifier))
+  (expression_statement
+    expression: (unary_expression
+      argument: (identifier))))
 
 ==================
 Only simple assignment reinterprets a literal as a destructuring pattern
@@ -215,16 +309,94 @@ getTarget() = src;
 (source_file
   (expression_statement
     expression: (assignment_expression
-      left: (assignment_array_pattern (identifier))
+      left: (assignment_array_pattern
+        (identifier))
       right: (identifier)))
   (expression_statement
     expression: (assignment_expression
-      left: (array (identifier))
+      left: (array
+        (identifier))
       right: (identifier)))
   (expression_statement
     expression: (assignment_expression
-      left: (call_expression function: (identifier) arguments: (arguments))
+      left: (call_expression
+        function: (identifier)
+        arguments: (arguments))
       right: (identifier))))
+
+==================
+A binary expression can be a default value or an element of a literal assignment target
+==================
+[x = a + b] = y;
+[a + b] = y;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (assignment_expression
+      left: (assignment_array_pattern
+        (assignment_default
+          left: (identifier)
+          right: (binary_expression
+            left: (identifier)
+            right: (identifier))))
+      right: (identifier)))
+  (expression_statement
+    expression: (assignment_expression
+      left: (array
+        (binary_expression
+          left: (identifier)
+          right: (identifier)))
+      right: (identifier))))
+
+==================
+An object literal target keeps a shorthand default beside a binary expression
+==================
+({x = 0, p: a + b} = y);
+
+---
+
+(source_file
+  (expression_statement
+    expression: (parenthesized_expression
+      (assignment_expression
+        left: (object
+          (shorthand_assignment_pattern
+            left: (identifier)
+            right: (number
+              (decimal_digits)))
+          (property
+            name: (identifier)
+            value: (binary_expression
+              left: (identifier)
+              right: (identifier))))
+        right: (identifier)))))
+
+==================
+A shorthand default in a value expression belongs to the object literal
+==================
+const value = {x = 0};
+
+---
+
+(source_file
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (object
+        (shorthand_assignment_pattern
+          left: (identifier)
+          right: (number
+            (decimal_digits)))))))
+
+==================
+A literal assignment target requires a complete expression
+:error
+==================
+[a + ] = y;
+
+---
 
 ==================
 A declared binding may use a membership test as its array default in a loop
@@ -238,7 +410,9 @@ for (let [x = k in obj] of values) {}
     left: (array_pattern
       (assignment_pattern
         left: (identifier)
-        right: (binary_expression left: (identifier) right: (identifier))))
+        right: (binary_expression
+          left: (identifier)
+          right: (identifier))))
     right: (identifier)
     body: (statement_block)))
 
@@ -286,11 +460,20 @@ let
 
 (source_file
   (lexical_declaration
-    (variable_declarator name: (identifier) value: (number (decimal_digits))))
+    (variable_declarator
+      name: (identifier)
+      value: (number
+        (decimal_digits))))
   (lexical_declaration
-    (variable_declarator name: (array_pattern (identifier)) value: (identifier)))
+    (variable_declarator
+      name: (array_pattern
+        (identifier))
+      value: (identifier)))
   (lexical_declaration
-    (variable_declarator name: (object_pattern (identifier)) value: (identifier))))
+    (variable_declarator
+      name: (object_pattern
+        (identifier))
+      value: (identifier))))
 
 ==================
 A contextual keyword before a reserved word or line break starts an expression
@@ -304,12 +487,20 @@ x = y;
 
 (source_file
   (expression_statement
-    expression: (binary_expression left: (identifier) right: (identifier)))
+    expression: (binary_expression
+      left: (identifier)
+      right: (identifier)))
   (expression_statement
-    expression: (binary_expression left: (identifier) right: (identifier)))
-  (expression_statement expression: (await_expression argument: (identifier)))
+    expression: (binary_expression
+      left: (identifier)
+      right: (identifier)))
   (expression_statement
-    expression: (assignment_expression left: (identifier) right: (identifier))))
+    expression: (await_expression
+      argument: (identifier)))
+  (expression_statement
+    expression: (assignment_expression
+      left: (identifier)
+      right: (identifier))))
 
 ==================
 A for-of using declaration requires a binding name after using
@@ -324,15 +515,31 @@ for (using;;);
 ---
 
 (source_file
-  (for_of_statement left: (identifier) right: (identifier) body: (empty_statement))
-  (for_of_statement left: (identifier) right: (identifier) body: (empty_statement))
-  (for_of_statement left: (identifier) right: (identifier) body: (empty_statement))
   (for_of_statement
-    left: (member_expression object: (identifier) property: (identifier))
+    left: (identifier)
     right: (identifier)
     body: (empty_statement))
-  (for_in_statement left: (identifier) right: (identifier) body: (empty_statement))
-  (for_statement initializer: (identifier) body: (empty_statement)))
+  (for_of_statement
+    left: (identifier)
+    right: (identifier)
+    body: (empty_statement))
+  (for_of_statement
+    left: (identifier)
+    right: (identifier)
+    body: (empty_statement))
+  (for_of_statement
+    left: (member_expression
+      object: (identifier)
+      property: (identifier))
+    right: (identifier)
+    body: (empty_statement))
+  (for_in_statement
+    left: (identifier)
+    right: (identifier)
+    body: (empty_statement))
+  (for_statement
+    initializer: (identifier)
+    body: (empty_statement)))
 
 ==================
 A plain using cannot declare a binding named of in a for-of head
@@ -354,11 +561,15 @@ x = async satisfies => 2;
   (expression_statement
     expression: (arrow_function
       parameters: (identifier)
-      body: (number (decimal_digits))))
+      body: (number
+        (decimal_digits))))
   (expression_statement
     expression: (assignment_expression
       left: (identifier)
-      right: (arrow_function parameters: (identifier) body: (number (decimal_digits))))))
+      right: (arrow_function
+        parameters: (identifier)
+        body: (number
+          (decimal_digits))))))
 
 ==================
 An async arrow may take a parameter named of
@@ -373,18 +584,26 @@ async function g() {
 
 (source_file
   (for_statement
-    initializer: (arrow_function parameters: (identifier) body: (identifier))
+    initializer: (arrow_function
+      parameters: (identifier)
+      body: (identifier))
     body: (statement_block))
   (expression_statement
     expression: (call_expression
       function: (identifier)
       arguments: (arguments
-        (arrow_function parameters: (identifier) body: (number (decimal_digits))))))
-  (function_declaration
+        (arrow_function
+          parameters: (identifier)
+          body: (number
+            (decimal_digits))))))
+  (async_function_declaration
     name: (identifier)
     parameters: (formal_parameters)
     body: (statement_block
-      (for_of_statement left: (identifier) right: (identifier) body: (empty_statement)))))
+      (for_of_statement
+        left: (identifier)
+        right: (identifier)
+        body: (empty_statement)))))
 
 ==================
 A for-of head without await cannot start with async of
@@ -407,9 +626,13 @@ for (u as T of z);
   (expression_statement
     expression: (assignment_expression
       left: (assignment_array_pattern
-        (as_expression expression: (identifier) type: (type_identifier))
+        (as_expression
+          expression: (identifier)
+          type: (type_identifier))
         (assignment_rest
-          argument: (as_expression expression: (identifier) type: (type_identifier))))
+          argument: (as_expression
+            expression: (identifier)
+            type: (type_identifier))))
       right: (identifier)))
   (expression_statement
     expression: (parenthesized_expression
@@ -417,14 +640,18 @@ for (u as T of z);
         left: (assignment_object_pattern
           (assignment_pair
             name: (identifier)
-            value: (type_assertion type: (type_identifier) expression: (identifier)))
+            value: (type_assertion
+              type: (type_identifier)
+              expression: (identifier)))
           (assignment_rest
             argument: (satisfies_expression
               expression: (identifier)
               type: (type_identifier))))
         right: (identifier))))
   (for_of_statement
-    left: (as_expression expression: (identifier) type: (type_identifier))
+    left: (as_expression
+      expression: (identifier)
+      type: (type_identifier))
     right: (identifier)
     body: (empty_statement)))
 
@@ -450,7 +677,9 @@ for (1 in y);
   (expression_statement
     expression: (assignment_expression
       left: (assignment_array_pattern
-        (call_expression function: (identifier) arguments: (arguments))
+        (call_expression
+          function: (identifier)
+          arguments: (arguments))
         (this))
       right: (identifier)))
   (expression_statement
@@ -459,14 +688,19 @@ for (1 in y);
         left: (assignment_object_pattern
           (assignment_pair
             name: (identifier)
-            value: (new_expression constructor: (identifier) arguments: (arguments))))
+            value: (new_expression
+              constructor: (identifier)
+              arguments: (arguments))))
         right: (identifier))))
   (for_of_statement
-    left: (call_expression function: (identifier) arguments: (arguments))
+    left: (call_expression
+      function: (identifier)
+      arguments: (arguments))
     right: (identifier)
     body: (empty_statement))
   (for_in_statement
-    left: (number (decimal_digits))
+    left: (number
+      (decimal_digits))
     right: (identifier)
     body: (empty_statement)))
 
@@ -483,10 +717,13 @@ x = [[c] = 1];
     expression: (assignment_expression
       left: (assignment_array_pattern
         (assignment_default
-          left: (assignment_array_pattern (identifier))
-          right: (number (decimal_digits)))
+          left: (assignment_array_pattern
+            (identifier))
+          right: (number
+            (decimal_digits)))
         (assignment_default
-          left: (assignment_object_pattern (identifier))
+          left: (assignment_object_pattern
+            (identifier))
           right: (object)))
       right: (identifier)))
   (expression_statement
@@ -494,8 +731,10 @@ x = [[c] = 1];
       left: (identifier)
       right: (array
         (assignment_expression
-          left: (assignment_array_pattern (identifier))
-          right: (number (decimal_digits)))))))
+          left: (assignment_array_pattern
+            (identifier))
+          right: (number
+            (decimal_digits)))))))
 
 ==================
 A shorthand property cannot reference await in an async function
@@ -521,24 +760,34 @@ import { await } from "m";
 ---
 
 (source_file
-  (function_declaration
-    name: (identifier)
-    parameters: (formal_parameters)
-    body: (statement_block
-      (lexical_declaration
-        (variable_declarator name: (object_pattern (identifier)) value: (identifier)))))
-  (function_declaration
+  (async_function_declaration
     name: (identifier)
     parameters: (formal_parameters)
     body: (statement_block
       (lexical_declaration
         (variable_declarator
           name: (object_pattern
-            (assignment_pattern left: (identifier) right: (number (decimal_digits))))
+            (identifier))
+          value: (identifier)))))
+  (generator_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (lexical_declaration
+        (variable_declarator
+          name: (object_pattern
+            (shorthand_assignment_pattern
+              left: (identifier)
+              right: (number
+                (decimal_digits))))
           value: (identifier)))))
   (import_declaration
-    clause: (import_clause (named_imports (import_specifier name: (identifier))))
-    source: (string (string_content))))
+    clause: (import_clause
+      (named_imports
+        (import_specifier
+          name: (identifier))))
+    source: (string
+      (string_content))))
 
 ==================
 An object binding shorthand cannot have a computed name
@@ -581,13 +830,38 @@ function g() { \u0061wait; }
 ---
 
 (source_file
+  (async_function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (expression_statement
+        expression: (member_expression
+          object: (identifier)
+          property: (identifier)))))
   (function_declaration
     name: (identifier)
     parameters: (formal_parameters)
     body: (statement_block
       (expression_statement
-        expression: (member_expression object: (identifier) property: (identifier)))))
-  (function_declaration
-    name: (identifier)
-    parameters: (formal_parameters)
-    body: (statement_block (expression_statement expression: (identifier)))))
+        expression: (identifier)))))
+
+==================
+Await may precede a resource declaration keyword on the next line
+==================
+await
+using x = y;
+for (await /* first
+second */ using resource of resources) {}
+
+---
+
+(source_file
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (identifier)))
+  (for_of_statement
+    (comment)
+    left: (identifier)
+    right: (identifier)
+    body: (statement_block)))
