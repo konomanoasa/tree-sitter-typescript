@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { typescript as language } from "@konomanoasa/tree-sitter-typescript";
+import language from "@konomanoasa/tree-sitter-typescript";
 import Parser from "tree-sitter";
 
 test("Node.js exposes a typed declaration, its metadata and type capture", () => {

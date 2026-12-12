@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { typescript as language } from "@konomanoasa/tree-sitter-typescript";
+import language from "@konomanoasa/tree-sitter-typescript";
 import Parser from "tree-sitter";
 import { root, run } from "./support/build.js";
 import { createParser } from "./support/parser.js";

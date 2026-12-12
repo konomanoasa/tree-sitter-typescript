@@ -1,5 +1,7 @@
 import type { Language } from "tree-sitter";
 
-export declare const typescript: Language & {
+declare const binding: Language & {
   HIGHLIGHTS_QUERY: string;
 };
+
+export default binding;

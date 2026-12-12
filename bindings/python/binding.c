@@ -18,7 +18,7 @@ static PyMethodDef methods[] = {
   {"language",
     language,
     METH_NOARGS,
-    "Return the TypeScript language capsule."},
+    "Return the typescript language capsule."},
   {NULL, NULL, 0, NULL},
 };
 

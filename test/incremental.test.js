@@ -1,6 +1,44 @@
 import assert from "node:assert/strict";
-import test from "node:test";
-import { createParser, replace, snapshot } from "./support/parser.js";
+import { test } from "node:test";
+import { createParser } from "./support/parser.js";
+
+function point(source, index) {
+  const lines = source.slice(0, index).split("\n");
+  return { row: lines.length - 1, column: lines.at(-1)?.length ?? 0 };
+}
+
+function replace(tree, source, before, after) {
+  const startIndex = source.indexOf(before);
+  assert.notEqual(startIndex, -1, before);
+  const oldEndIndex = startIndex + before.length;
+  const newEndIndex = startIndex + after.length;
+  const next = source.slice(0, startIndex) + after + source.slice(oldEndIndex);
+  tree.edit({
+    startIndex,
+    oldEndIndex,
+    newEndIndex,
+    startPosition: point(source, startIndex),
+    oldEndPosition: point(source, oldEndIndex),
+    newEndPosition: point(next, newEndIndex),
+  });
+  return next;
+}
+
+function snapshot(node) {
+  return [
+    node.type,
+    node.isNamed,
+    node.isMissing,
+    node.startIndex,
+    node.endIndex,
+    node.startPosition,
+    node.endPosition,
+    node.children.map((child, index) => [
+      node.fieldNameForChild(index),
+      snapshot(child),
+    ]),
+  ];
+}
 
 for (const { name, source, before, after } of [
   {

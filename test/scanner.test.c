@@ -33,19 +33,19 @@ typedef struct {
   size_t position, length, end;
 } TestInput;
 
-static bool at_end(const TSLexer *lexer) {
+static bool mock_eof(const TSLexer *lexer) {
   const TestInput *input = (const TestInput *)lexer;
   return input->position == input->length;
 }
 
-static void advance_input(TSLexer *lexer, bool skip) {
+static void mock_advance(TSLexer *lexer, bool skip) {
   (void)skip;
   TestInput *input = (TestInput *)lexer;
-  assert(!at_end(lexer));
+  assert(!mock_eof(lexer));
   lexer->lookahead = input->text[++input->position];
 }
 
-static void mark_input(TSLexer *lexer) {
+static void mock_mark_end(TSLexer *lexer) {
   TestInput *input = (TestInput *)lexer;
   input->end = input->position;
 }
@@ -55,9 +55,9 @@ static TestInput input_for(const char *text) {
     TestInput
   ){.lexer =
       {.lookahead = text[0],
-        .advance = advance_input,
-        .mark_end = mark_input,
-        .eof = at_end},
+        .advance = mock_advance,
+        .mark_end = mock_mark_end,
+        .eof = mock_eof},
     .text = (const unsigned char *)text,
     .length = strlen(text)};
 }
