@@ -53,6 +53,8 @@ type R<T> = T extends number ? T;
 
 ---
 
+
+
 ==================
 A mapped type remaps keys and indexes the source
 ==================
@@ -239,6 +241,8 @@ type Result = A | () => B;
 
 ---
 
+
+
 ==================
 A mapped type may begin with readonly or end with a semicolon
 ==================
@@ -341,6 +345,8 @@ type F = (readonly
 x: T) => void;
 
 ---
+
+
 
 ==================
 A predefined type keyword can begin a qualified type name
@@ -483,6 +489,8 @@ type X = intrinsic | A;
 
 ---
 
+
+
 ==================
 A type parameter modifier precedes a name on the same line
 ==================
@@ -526,6 +534,8 @@ type T<in
 U> = 1;
 
 ---
+
+
 
 ==================
 An asserts keyword starts a predicate only before a same-line parameter
@@ -571,6 +581,8 @@ x {}
 
 ---
 
+
+
 ==================
 A type predicate requires is on the same line as its parameter
 :error
@@ -579,6 +591,8 @@ function f(cb: (x) => x
 is T) {}
 
 ---
+
+
 
 ==================
 A function type may take an object pattern with one property
@@ -623,6 +637,8 @@ An object type rejects an empty member
 type X = { a: T;; b: U };
 
 ---
+
+
 
 ==================
 An index signature may be named await
@@ -738,6 +754,8 @@ x = (b): (c) => d;
 
 ---
 
+
+
 ==================
 An escaped intrinsic is not the intrinsic keyword
 :error
@@ -746,6 +764,8 @@ type X = \u0069ntrinsic;
 
 ---
 
+
+
 ==================
 An escaped predefined type is invalid as a standalone type
 :error
@@ -753,6 +773,8 @@ An escaped predefined type is invalid as a standalone type
 let value: \u0061ny;
 
 ---
+
+
 
 ==================
 A line break after readonly cannot introduce a getter in an interface
@@ -763,6 +785,8 @@ interface I { readonly
 
 ---
 
+
+
 ==================
 A multiline comment after readonly cannot introduce a setter in an object type
 :error
@@ -771,6 +795,8 @@ type I = { readonly /* split
   */ set value(x: T) };
 
 ---
+
+
 
 ==================
 Readonly methods, member names and explicitly separated accessors
@@ -817,10 +843,16 @@ let \u0061ny: \u0061ny.T;
 (source_file
   (lexical_declaration
     (variable_declarator
-      name: (identifier)
+      name: (identifier
+        part: (escape_sequence
+          value: (hex4_digits))
+        part: (identifier_text))
       type: (type_annotation
         (nested_type_identifier
-          module: (type_identifier)
+          module: (type_identifier
+            part: (escape_sequence
+              value: (hex4_digits))
+            part: (identifier_text))
           name: (type_identifier))))))
 
 ==================
@@ -918,3 +950,111 @@ type Group = (break);
     name: (type_identifier)
     value: (parenthesized_type
       (type_identifier))))
+
+==================
+Index signatures preserve empty and multiple parameter lists beside computed properties
+==================
+interface I { []: T; [x: X, y: Y]: U; [key]: V }
+type R = { readonly []: T };
+class C { []; }
+
+---
+
+(source_file
+  (interface_declaration
+    name: (type_identifier)
+    body: (object_type
+      (index_signature
+        type: (type_annotation
+          (type_identifier)))
+      (index_signature
+        name: (identifier)
+        index: (type_annotation
+          (type_identifier))
+        name: (identifier)
+        index: (type_annotation
+          (type_identifier))
+        type: (type_annotation
+          (type_identifier)))
+      (property_signature
+        name: (computed_property_name
+          (identifier))
+        type: (type_annotation
+          (type_identifier)))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (object_type
+      (index_signature
+        type: (type_annotation
+          (type_identifier)))))
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (index_signature))))
+
+==================
+A return predicate can name yield while this and asserts predicates also occur in other types
+==================
+function f(): yield is T {}
+type P = this is A | B;
+let g: asserts x is T;
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    return_type: (type_annotation
+      (type_predicate
+        parameter: (identifier)
+        type: (type_identifier)))
+    body: (statement_block))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (type_predicate
+      parameter: (this)
+      type: (union_type
+        left: (type_identifier)
+        right: (type_identifier))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (asserts_predicate
+          parameter: (identifier)
+          type: (type_identifier))))))
+
+==================
+A trailing type question mark does not consume a tuple label or conditional separator
+==================
+type R<T> = T extends U ? [x?: T] : T?;
+type S = ?T!;
+type V = #x;
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    value: (conditional_type
+      check: (type_identifier)
+      extends: (type_identifier)
+      consequence: (tuple_type
+        (named_tuple_member
+          name: (identifier)
+          type: (type_annotation
+            (type_identifier))))
+      alternative: (optional_type
+        (type_identifier))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (type_operator
+      type: (type_operator
+        type: (type_identifier))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (private_identifier)))

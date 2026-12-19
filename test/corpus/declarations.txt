@@ -145,6 +145,8 @@ class C { constructor = 1; }
 
 ---
 
+
+
 ==================
 A static constructor cannot be a typed field in a class expression
 :error
@@ -152,6 +154,8 @@ A static constructor cannot be a typed field in a class expression
 const C = class { static constructor: T };
 
 ---
+
+
 
 ==================
 A constructor name cannot end a field at a line break
@@ -164,6 +168,8 @@ class C {
 
 ---
 
+
+
 ==================
 A constructor keyword cannot contain a Unicode escape
 :error
@@ -171,6 +177,8 @@ A constructor keyword cannot contain a Unicode escape
 class C { constr\u0075ctor() {} }
 
 ---
+
+
 
 ==================
 A constructor method and non-keyword field names retain their source form
@@ -278,6 +286,8 @@ x) {} }
 
 ---
 
+
+
 ==================
 Modifier keywords can name parameters and shorthand properties
 ==================
@@ -384,6 +394,8 @@ class A extends B { m() { return super; } }
 
 ---
 
+
+
 ==================
 A super call cannot take type arguments
 :error
@@ -391,6 +403,8 @@ A super call cannot take type arguments
 class A extends B { constructor() { super<T>(); } }
 
 ---
+
+
 
 ==================
 A super constructor and a private super property keep their distinct roles
@@ -444,6 +458,8 @@ super`a`;
 
 ---
 
+
+
 ==================
 A this parameter declares only an optional type
 ==================
@@ -487,6 +503,8 @@ function f(this?: T) {}
 
 ---
 
+
+
 ==================
 A this parameter cannot be decorated
 :error
@@ -494,6 +512,8 @@ A this parameter cannot be decorated
 class C { m(@d this: T) {} }
 
 ---
+
+
 
 ==================
 A static block and its nested function each own their return statement
@@ -582,6 +602,8 @@ let #x = a;
 
 ---
 
+
+
 ==================
 Field initializers treat a bare await as an identifier
 ==================
@@ -621,6 +643,8 @@ class C {
 }
 
 ---
+
+
 
 ==================
 Parameter defaults take the function context before its body
@@ -711,3 +735,226 @@ class C {
       (method_definition
         name: (identifier)
         body: (statement_block)))))
+
+==================
+A parameter and a static block retain modifiers even when their use is invalid
+==================
+function f(static x) {}
+class C { public static { use(#x); } }
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters
+      (parameter_property
+        name: (identifier)))
+    body: (statement_block))
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (class_static_block
+        body: (statement_block
+          (expression_statement
+            expression: (call_expression
+              function: (identifier)
+              arguments: (arguments
+                (private_identifier)))))))))
+
+==================
+An empty heritage clause and an object used as a base have distinct class bodies
+==================
+class extends {}
+class C extends {} {}
+@null class D implements false {}
+
+---
+
+(source_file
+  (class_declaration
+    body: (class_body))
+  (class_declaration
+    name: (identifier)
+    heritage: (object)
+    body: (class_body))
+  (class_declaration
+    (decorator
+      expression: (null))
+    name: (identifier)
+    implements: (boolean)
+    body: (class_body)))
+
+==================
+Empty declarations do not consume the next statement or split a binding across lines
+==================
+const;
+var
+return;
+const
+x = value,;
+for (let;;);
+
+---
+
+(source_file
+  (lexical_declaration)
+  (variable_statement)
+  (return_statement)
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (identifier)))
+  (for_statement
+    body: (empty_statement)))
+
+==================
+A leading async let starts a declaration even when followed by an arrow
+:error
+==================
+async let => 1;
+
+---
+
+
+
+==================
+An async declaration and arrows with a parameter named let have different heads
+==================
+async let x;
+async (let) => 1;
+x = async let => 1;
+
+---
+
+(source_file
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)))
+  (expression_statement
+    expression: (arrow_function
+      parameters: (formal_parameters
+        (identifier))
+      body: (number
+        (decimal_digits))))
+  (expression_statement
+    expression: (assignment_expression
+      left: (identifier)
+      right: (arrow_function
+        parameters: (identifier)
+        body: (number
+          (decimal_digits))))))
+
+==================
+Static belongs to the following interface, type alias or ambient declaration across a line break
+==================
+static
+interface I {}
+static
+type T = U;
+static
+declare const x: T;
+
+---
+
+(source_file
+  (interface_declaration
+    name: (type_identifier)
+    body: (object_type))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (type_identifier))
+  (ambient_declaration
+    declaration: (lexical_declaration
+      (variable_declarator
+        name: (identifier)
+        type: (type_annotation
+          (type_identifier))))))
+
+==================
+A class field calls await and the following module statement awaits its operand
+==================
+class C { x = await(x); }
+await(x);
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (class_field
+        name: (identifier)
+        value: (call_expression
+          function: (identifier)
+          arguments: (arguments
+            (identifier))))))
+  (expression_statement
+    expression: (await_expression
+      argument: (parenthesized_expression
+        (identifier)))))
+
+==================
+Escaped await and yield bind names in functions where they are operators
+==================
+async function f(\u0061wait: T) {}
+function* g() { const [\u{79}ield] = xs; }
+
+---
+
+(source_file
+  (async_function_declaration
+    name: (identifier)
+    parameters: (formal_parameters
+      (typed_parameter
+        name: (identifier
+          part: (escape_sequence
+            value: (hex4_digits))
+          part: (identifier_text))
+        type: (type_annotation
+          (type_identifier))))
+    body: (statement_block))
+  (generator_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (lexical_declaration
+        (variable_declarator
+          name: (array_pattern
+            (identifier
+              part: (escape_sequence
+                value: (code_point))
+              part: (identifier_text)))
+          value: (identifier))))))
+
+==================
+An escaped this parameter has the same role as an unescaped this parameter
+==================
+function f(\u0074his: T, x: number) {}
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters
+      (typed_parameter
+        name: (this
+          part: (escape_sequence
+            value: (hex4_digits))
+          part: (identifier_text))
+        type: (type_annotation
+          (type_identifier)))
+      (typed_parameter
+        name: (identifier)
+        type: (type_annotation
+          (predefined_type))))
+    body: (statement_block)))
+
+==================
+An escaped const cannot introduce a variable declaration
+:error
+==================
+\u0063onst x = 1;
+
+---

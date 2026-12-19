@@ -1,11 +1,23 @@
 [
-  (comment)
-  (hashbang_comment)
+  (comment_marker)
+  (comment_text)
+  "*/"
+  "#!"
 ] @comment
 
-(identifier) @variable
+[
+  (identifier
+    !part) @variable
+  (identifier
+    (identifier_text) @variable)
+]
 
-(private_identifier) @variable.member
+[
+  (private_identifier
+    !part) @variable.member
+  (private_identifier
+    (identifier_text) @variable.member)
+]
 
 [
   "true"
@@ -163,11 +175,21 @@
   "await" @keyword.repeat)
 
 (meta_property
-  "target" @variable.member)
+  [
+    "target" @variable.member
+    "meta" @variable.member
+    [
+      (identifier
+        !part) @variable.member
+      (identifier
+        (identifier_text) @variable.member)
+    ]
+  ])
 
 (template_substitution
   [
-    "${"
+    "$"
+    "{"
     "}"
   ] @punctuation.special)
 
@@ -175,13 +197,13 @@
   (escape_sequence
     !value)
   (invalid_escape_sequence)
+  (hex2_digits)
   (hex4_digits)
   (code_point)
 ] @string.escape
 
 (escape_sequence
   [
-    "\\u"
     "{"
     "}"
   ] @string.escape)
@@ -228,97 +250,222 @@
 
 [
   (formal_parameters
-    (identifier) @variable.parameter)
+    [
+      (identifier
+        !part) @variable.parameter
+      (identifier
+        (identifier_text) @variable.parameter)
+    ])
   (arrow_function
-    parameters: (identifier) @variable.parameter)
+    parameters: [
+      (identifier
+        !part) @variable.parameter
+      (identifier
+        (identifier_text) @variable.parameter)
+    ])
   (formal_parameters
     (assignment_pattern
-      left: (identifier) @variable.parameter))
+      left: [
+        (identifier
+          !part) @variable.parameter
+        (identifier
+          (identifier_text) @variable.parameter)
+      ]))
   (formal_parameters
     (rest_pattern
-      argument: (identifier) @variable.parameter))
+      argument: [
+        (identifier
+          !part) @variable.parameter
+        (identifier
+          (identifier_text) @variable.parameter)
+      ]))
   (_
     [
       "get"
       "set"
     ]
-    parameter: (identifier) @variable.parameter)
+    parameter: [
+      (identifier
+        !part) @variable.parameter
+      (identifier
+        (identifier_text) @variable.parameter)
+    ])
   (_
     [
       "get"
       "set"
     ]
     parameter: (assignment_pattern
-      left: (identifier) @variable.parameter))
+      left: [
+        (identifier
+          !part) @variable.parameter
+        (identifier
+          (identifier_text) @variable.parameter)
+      ]))
   (_
     [
       "get"
       "set"
     ]
     parameter: (rest_pattern
-      argument: (identifier) @variable.parameter))
+      argument: [
+        (identifier
+          !part) @variable.parameter
+        (identifier
+          (identifier_text) @variable.parameter)
+      ]))
 ]
 
 [
   (labelled_statement
-    label: (identifier) @label)
+    label: [
+      (identifier
+        !part) @label
+      (identifier
+        (identifier_text) @label)
+    ])
   (continue_statement
-    label: (identifier) @label)
+    label: [
+      (identifier
+        !part) @label
+      (identifier
+        (identifier_text) @label)
+    ])
   (break_statement
-    label: (identifier) @label)
+    label: [
+      (identifier
+        !part) @label
+      (identifier
+        (identifier_text) @label)
+    ])
 ]
 
 [
   (function_declaration
-    name: (identifier) @function)
+    name: [
+      (identifier
+        !part) @function
+      (identifier
+        (identifier_text) @function)
+    ])
   (function_expression
-    name: (identifier) @function)
+    name: [
+      (identifier
+        !part) @function
+      (identifier
+        (identifier_text) @function)
+    ])
   (async_function_declaration
-    name: (identifier) @function)
+    name: [
+      (identifier
+        !part) @function
+      (identifier
+        (identifier_text) @function)
+    ])
   (async_function_expression
-    name: (identifier) @function)
+    name: [
+      (identifier
+        !part) @function
+      (identifier
+        (identifier_text) @function)
+    ])
   (generator_declaration
-    name: (identifier) @function)
+    name: [
+      (identifier
+        !part) @function
+      (identifier
+        (identifier_text) @function)
+    ])
   (generator_expression
-    name: (identifier) @function)
+    name: [
+      (identifier
+        !part) @function
+      (identifier
+        (identifier_text) @function)
+    ])
   (async_generator_declaration
-    name: (identifier) @function)
+    name: [
+      (identifier
+        !part) @function
+      (identifier
+        (identifier_text) @function)
+    ])
   (async_generator_expression
-    name: (identifier) @function)
+    name: [
+      (identifier
+        !part) @function
+      (identifier
+        (identifier_text) @function)
+    ])
 ]
 
 [
   (class_declaration
-    name: (identifier) @type.definition)
+    name: [
+      (identifier
+        !part) @type.definition
+      (identifier
+        (identifier_text) @type.definition)
+    ])
   (class_expression
-    name: (identifier) @type.definition)
+    name: [
+      (identifier
+        !part) @type.definition
+      (identifier
+        (identifier_text) @type.definition)
+    ])
 ]
 
 (new_expression
-  constructor: (identifier) @type)
+  constructor: [
+    (identifier
+      !part) @type
+    (identifier
+      (identifier_text) @type)
+  ])
 
 [
   (property
     name: [
-      (identifier) @property
+      [
+        (identifier
+          !part) @property
+        (identifier
+          (identifier_text) @property)
+      ]
       (string
         (string_content) @property)
     ])
   (class_field
     name: [
-      (identifier) @variable.member
+      [
+        (identifier
+          !part) @variable.member
+        (identifier
+          (identifier_text) @variable.member)
+      ]
       (string
         (string_content) @variable.member)
     ])
   (pair_pattern
     name: [
-      (identifier) @property
+      [
+        (identifier
+          !part) @property
+        (identifier
+          (identifier_text) @property)
+      ]
       (string
         (string_content) @property)
     ])
   (assignment_pair
     name: [
-      (identifier) @property
+      [
+        (identifier
+          !part) @property
+        (identifier
+          (identifier_text) @property)
+      ]
       (string
         (string_content) @property)
     ])
@@ -327,20 +474,45 @@
       "."
       "?."
     ]
-    property: (identifier) @variable.member)
+    property: [
+      (identifier
+        !part) @variable.member
+      (identifier
+        (identifier_text) @variable.member)
+    ])
 ]
 
 (method_definition
   name: [
-    (identifier)
-    (private_identifier)
-  ] @function.method)
+    [
+      (identifier
+        !part) @function.method
+      (identifier
+        (identifier_text) @function.method)
+    ]
+    [
+      (private_identifier
+        !part) @function.method
+      (private_identifier
+        (identifier_text) @function.method)
+    ]
+  ])
 
 [
   (call_expression
-    function: (identifier) @function.call)
+    function: [
+      (identifier
+        !part) @function.call
+      (identifier
+        (identifier_text) @function.call)
+    ])
   (tagged_template
-    tag: (identifier) @function.call)
+    tag: [
+      (identifier
+        !part) @function.call
+      (identifier
+        (identifier_text) @function.call)
+    ])
 ]
 
 [
@@ -351,9 +523,19 @@
         "?."
       ]
       property: [
-        (identifier)
-        (private_identifier)
-      ] @function.method.call))
+        [
+          (identifier
+            !part) @function.method.call
+          (identifier
+            (identifier_text) @function.method.call)
+        ]
+        [
+          (private_identifier
+            !part) @function.method.call
+          (private_identifier
+            (identifier_text) @function.method.call)
+        ]
+      ]))
   (tagged_template
     tag: (member_expression
       [
@@ -361,14 +543,29 @@
         "?."
       ]
       property: [
-        (identifier)
-        (private_identifier)
-      ] @function.method.call))
+        [
+          (identifier
+            !part) @function.method.call
+          (identifier
+            (identifier_text) @function.method.call)
+        ]
+        [
+          (private_identifier
+            !part) @function.method.call
+          (private_identifier
+            (identifier_text) @function.method.call)
+        ]
+      ]))
 ]
 
 (member_expression
   "["
-  property: (identifier) @variable
+  property: [
+    (identifier
+      !part) @variable
+    (identifier
+      (identifier_text) @variable)
+  ]
   "]")
 
 (regex_literal
@@ -378,7 +575,7 @@
 
 [
   (regex_flags)
-  (regex_regular_expression_modifier)
+  (regex_regular_expression_modifiers)
 ] @keyword.modifier
 
 [
@@ -394,8 +591,10 @@
     ">"
   ] @punctuation.bracket)
 
+(regex_assertion
+  "$" @operator)
+
 [
-  "$"
   "\\b"
   "\\B"
   "<!"
@@ -415,165 +614,79 @@
 ]
 
 (regex_quantifier_prefix
-  (regex_decimal_digits
-    (regex_decimal_digit) @number))
+  (regex_decimal_digits) @number)
 
 (regex_invalid_braced_quantifier
-  (regex_decimal_digits
-    (regex_decimal_digit) @number))
+  (regex_decimal_digits) @number)
+
+(regex_decimal_escape
+  "\\" @string.special.symbol
+  group: (regex_decimal_digits) @string.special.symbol)
+
+(regex_identifier_text) @label
+
+(regex_unicode_property_value_expression
+  "=" @punctuation.delimiter)
 
 [
-  (regex_unicode_id_start)
-  (regex_unicode_id_continue)
-  (regex_unicode_surrogate_pair)
-] @label
-
-(regex_identifier_start_char
-  [
-    "$"
-    "_"
-  ] @label)
-
-(regex_identifier_part_char
-  "$" @label)
-
-(regex_reg_exp_unicode_escape_sequence
-  "\\u" @string.escape)
-
-[
-  (regex_atom
-    "\\" @string.escape
-    (regex_atom_escape
-      (regex_character_escape)))
-  (regex_reg_exp_identifier_start
-    "\\" @string.escape)
-  (regex_reg_exp_identifier_part
-    "\\" @string.escape)
-]
-
-[
-  "0"
-  "c"
-  "u"
-  "x"
+  "\\u"
+  "\\x"
+  "\\c"
+  "\\0"
   (regex_ascii_letter)
   (regex_control_escape)
-  (regex_hex_digit)
-  (regex_octal_digit)
-  (regex_zero_to_three)
-  (regex_four_to_seven)
+  (regex_hex_digits)
+  (regex_hex4_digits)
+  (regex_octal_digits)
+  (regex_source_character_identity_escape)
+  (regex_class_control_letter)
   (regex_class_set_reserved_punctuator)
   (regex_syntax_character)
 ] @string.escape
 
+(regex_legacy_octal_escape_sequence
+  "\\" @string.escape)
+
+(regex_class_escape
+  [
+    "\\b"
+    "\\-"
+  ] @string.escape)
+
+(regex_class_set_character
+  "\\b" @string.escape)
+
 (regex_identity_escape
-  "/" @string.escape)
+  "\\/" @string.escape)
 
 (regex_extended_atom
   "\\" @string.regexp)
 
-(regex_extended_atom
-  "\\" @string.escape
-  (regex_atom_escape
-    (regex_character_escape)))
-
 (regex_class_atom_no_dash
   "\\" @string.regexp)
-
-(regex_class_atom_no_dash
-  "\\" @string.escape
-  (regex_class_escape))
 
 (regex_class_atom
   "-" @string.regexp)
 
-(regex_class_escape
-  [
-    "b"
-    "-"
-  ] @string.escape)
-
-(regex_class_control_letter
-  [
-    "_"
-    (regex_decimal_digit)
-  ] @string.escape)
-
-(regex_source_character_identity_escape
-  (regex_source_character) @string.escape)
-
-(regex_non_zero_digit) @string.special.symbol
-
-(regex_atom
-  "\\" @string.special.symbol
-  (regex_atom_escape
-    (regex_decimal_escape)))
-
-(regex_extended_atom
-  "\\" @string.special.symbol
-  (regex_atom_escape
-    (regex_decimal_escape)))
-
-(regex_decimal_escape
-  (regex_decimal_digits
-    (regex_decimal_digit) @string.special.symbol))
-
-(regex_class_set_character
-  [
-    "\\"
-    "\\b"
-  ] @string.escape)
-
 [
   "\\q"
-  "k"
+  "\\k"
 ] @punctuation.special
 
-[
-  (regex_atom
-    "\\" @punctuation.special
-    (regex_atom_escape
-      "k"))
-  (regex_extended_atom
-    "\\" @punctuation.special
-    (regex_atom_escape
-      "k"))
-]
-
-[
-  (regex_atom
-    "\\" @character.special
-    (regex_atom_escape
-      (regex_character_class_escape)))
-  (regex_extended_atom
-    "\\" @character.special
-    (regex_atom_escape
-      (regex_character_class_escape)))
-  (regex_class_atom_no_dash
-    "\\" @character.special
-    (regex_class_escape
-      (regex_character_class_escape)))
-  (regex_nested_class
-    "\\" @character.special)
-]
-
 ((regex_character_class_escape) @character.special
-  (#any-of? @character.special "d" "D" "s" "S" "w" "W"))
+  (#any-of? @character.special "\\d" "\\D" "\\s" "\\S" "\\w" "\\W"))
 
 (regex_character_class_escape
   [
-    "p"
-    "P"
+    "\\p"
+    "\\P"
   ] @character.special)
 
-(regex_unicode_property_name_character
-  [
-    (regex_ascii_letter)
-    "_"
-  ] @character.special)
-
-(regex_unicode_property_value_character
-  (regex_decimal_digit) @character.special)
+[
+  (regex_unicode_property_name)
+  (regex_unicode_property_value)
+  (regex_lone_unicode_property_name_or_value)
+] @character.special
 
 [
   "export"
@@ -589,9 +702,19 @@
 
 [
   (namespace_import
-    alias: (identifier) @module)
+    alias: [
+      (identifier
+        !part) @module
+      (identifier
+        (identifier_text) @module)
+    ])
   (namespace_export
-    alias: (identifier) @module)
+    alias: [
+      (identifier
+        !part) @module
+      (identifier
+        (identifier_text) @module)
+    ])
   (namespace_export
     alias: (string
       (string_content) @module))
@@ -599,50 +722,107 @@
 
 (import_attribute
   key: [
-    (identifier) @property
+    [
+      (identifier
+        !part) @property
+      (identifier
+        (identifier_text) @property)
+    ]
     (string
       (string_content) @property)
   ])
 
-(meta_property
-  "meta" @variable.member)
-
-(type_identifier) @type
+[
+  (type_identifier
+    !part) @type
+  (type_identifier
+    (identifier_text) @type)
+]
 
 (predefined_type
+  !part
   _ @type.builtin)
+
+(predefined_type
+  (identifier_text) @type.builtin)
 
 ((predefined_type) @type.builtin
   (#eq? @type.builtin "intrinsic"))
 
-((predefined_type) @type.builtin
+((predefined_type
+  !part) @type.builtin
   (#match? @type.builtin "\\\\"))
 
 [
   (interface_declaration
-    name: (type_identifier) @type.definition)
+    name: [
+      (type_identifier
+        !part) @type.definition
+      (type_identifier
+        (identifier_text) @type.definition)
+    ])
   (type_alias_declaration
-    name: (type_identifier) @type.definition)
+    name: [
+      (type_identifier
+        !part) @type.definition
+      (type_identifier
+        (identifier_text) @type.definition)
+    ])
   (type_parameter
-    name: (type_identifier) @type.definition)
+    name: [
+      (type_identifier
+        !part) @type.definition
+      (type_identifier
+        (identifier_text) @type.definition)
+    ])
   (enum_declaration
-    name: (identifier) @type.definition)
+    name: [
+      (identifier
+        !part) @type.definition
+      (identifier
+        (identifier_text) @type.definition)
+    ])
 ]
 
 [
   (typed_parameter
-    name: (identifier) @variable.parameter)
+    name: [
+      (identifier
+        !part) @variable.parameter
+      (identifier
+        (identifier_text) @variable.parameter)
+    ])
   (parameter_property
-    name: (identifier) @variable.parameter)
+    name: [
+      (identifier
+        !part) @variable.parameter
+      (identifier
+        (identifier_text) @variable.parameter)
+    ])
 ]
 
 [
   (property_signature
-    name: (identifier) @property)
+    name: [
+      (identifier
+        !part) @property
+      (identifier
+        (identifier_text) @property)
+    ])
   (enum_member
-    name: (identifier) @property)
+    name: [
+      (identifier
+        !part) @property
+      (identifier
+        (identifier_text) @property)
+    ])
   (method_signature
-    name: (identifier) @function.method)
+    name: [
+      (identifier
+        !part) @function.method
+      (identifier
+        (identifier_text) @function.method)
+    ])
 ]
 
 [
@@ -721,6 +901,7 @@
 
 (template_type_substitution
   [
-    "${"
+    "$"
+    "{"
     "}"
   ] @punctuation.special)

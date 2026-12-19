@@ -33,3 +33,10 @@ export function identifierTable(start, continuation) {
   }
   return { ascii, ranges: rows };
 }
+
+export function rangeRows(ranges) {
+  return ranges.map(([lo, hi, kind]) => {
+    const suffix = kind === undefined ? "" : `, ${kind}`;
+    return `  {0x${lo.toString(16)}, 0x${hi.toString(16)}${suffix}},`;
+  });
+}

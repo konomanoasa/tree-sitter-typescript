@@ -36,7 +36,9 @@ type R = G<H<>>;
       value: (instantiation_expression
         expression: (identifier)
         type_arguments: (type_arguments
-          (comment)))))
+          (comment
+            (comment_marker)
+            (comment_text))))))
   (type_alias_declaration
     name: (type_identifier)
     value: (generic_type
@@ -53,6 +55,8 @@ A comma cannot stand alone in a type argument list
 f<,>(x);
 
 ---
+
+
 
 ==================
 Nested generic types close independently
@@ -136,6 +140,8 @@ const f = <>() => 1;
 
 ---
 
+
+
 ==================
 An async arrow expression requires a parameter inside its opening angles
 :error
@@ -143,6 +149,8 @@ An async arrow expression requires a parameter inside its opening angles
 const f = async <>() => 1;
 
 ---
+
+
 
 ==================
 A trailing comma requires a preceding type parameter
@@ -152,6 +160,8 @@ function f<,>() {}
 
 ---
 
+
+
 ==================
 A generic arrow cannot start its type parameter list with in
 :error
@@ -159,6 +169,8 @@ A generic arrow cannot start its type parameter list with in
 x = <in T>(x: T) => x;
 
 ---
+
+
 
 ==================
 A generic arrow binds a type parameter and a typed parameter
@@ -230,6 +242,8 @@ f<T>.field;
 
 ---
 
+
+
 ==================
 Constructors and tags own their type arguments before further calls
 ==================
@@ -291,6 +305,8 @@ new C?.member();
 
 ---
 
+
+
 ==================
 An unparenthesized instantiation cannot precede optional dot access
 :error
@@ -298,6 +314,8 @@ An unparenthesized instantiation cannot precede optional dot access
 f<T>?.field;
 
 ---
+
+
 
 ==================
 Two adjacent opening angles can introduce a function type argument
@@ -422,22 +440,43 @@ f<T> /= x;
 
 ---
 
+
+
 ==================
-A template on the next line cannot tag an optional chain
-:error
+An optional chain can tag a template across a line break
 ==================
 a?.b
 `t`;
 
 ---
 
+(source_file
+  (expression_statement
+    expression: (tagged_template
+      tag: (member_expression
+        object: (identifier)
+        property: (identifier))
+      template: (template_string
+        (template_content)))))
+
 ==================
-An access after a non-null assertion continues an optional chain
-:error
+A tagged template retains the access after a non-null assertion in a chain
 ==================
 a?.b!.c`t`;
 
 ---
+
+(source_file
+  (expression_statement
+    expression: (tagged_template
+      tag: (member_expression
+        object: (non_null_expression
+          expression: (member_expression
+            object: (identifier)
+            property: (identifier)))
+        property: (identifier))
+      template: (template_string
+        (template_content)))))
 
 ==================
 A non-null assertion closes an optional chain for a tag
@@ -507,6 +546,8 @@ A type assertion cannot open with a shift operator
 
 ---
 
+
+
 ==================
 A committed type argument list cannot become comparisons inside parentheses
 :error
@@ -515,6 +556,8 @@ const value = (f<T>
 x);
 
 ---
+
+
 
 ==================
 Same-line operands and expression-only angle contents remain comparisons
@@ -561,13 +604,28 @@ A type reference in an assertion commits to its same-line type arguments
 
 ---
 
+
+
 ==================
-A generic call in an optional chain cannot become a comparison before a tag
-:error
+A generic call in an optional chain is the tag of the following template
 ==================
 a?.b<T>(arg)`template`;
 
 ---
+
+(source_file
+  (expression_statement
+    expression: (tagged_template
+      tag: (call_expression
+        function: (member_expression
+          object: (identifier)
+          property: (identifier))
+        type_arguments: (type_arguments
+          (type_identifier))
+        arguments: (arguments
+          (identifier)))
+      template: (template_string
+        (template_content)))))
 
 ==================
 An async generic arrow can share its opening angle with a generic call
@@ -599,6 +657,8 @@ const value = (f<new C>
 x);
 
 ---
+
+
 
 ==================
 An argument list on new or a same-line operand keeps the comparison
@@ -635,6 +695,8 @@ A committed generic call retains the error in an escaped predefined type
 f<\u0061ny>(x);
 
 ---
+
+
 
 ==================
 Expression type argument starters use the current await context
@@ -676,3 +738,106 @@ function g() { f<await[]>(x); }
               element: (type_identifier)))
           arguments: (arguments
             (identifier)))))))
+
+==================
+A module type alias cannot bind await as a type parameter
+:error
+==================
+type T<await> = 1;
+
+---
+
+
+
+==================
+A type signature and an ordinary function allow await as a type parameter
+==================
+type F = <await>() => await;
+function f() { type T<await> = 1; }
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (function_type
+      type_parameters: (type_parameters
+        (type_parameter
+          name: (type_identifier)))
+      parameters: (formal_parameters)
+      return_type: (type_identifier)))
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (type_alias_declaration
+        name: (type_identifier)
+        type_parameters: (type_parameters
+          (type_parameter
+            name: (type_identifier)))
+        value: (literal_type
+          (number
+            (decimal_digits)))))))
+
+==================
+A leading await in a module constraint takes an array as its operand
+==================
+type T<X extends await[]> = X;
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)
+        constraint: (await_expression
+          argument: (array))))
+    value: (type_identifier)))
+
+==================
+A second implements clause needs a name before its type arguments
+:error
+==================
+class C implements implements<T> {}
+
+---
+
+
+
+==================
+Heritage names and parenthesized expressions can use implements
+==================
+class C implements implements.I, A.implements<T>, (implements)<T> {}
+interface I extends foo?.bar<T> {}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    implements: (nested_type_identifier
+      module: (type_identifier)
+      name: (type_identifier))
+    implements: (generic_type
+      name: (nested_type_identifier
+        module: (type_identifier)
+        name: (type_identifier))
+      type_arguments: (type_arguments
+        (type_identifier)))
+    implements: (instantiation_expression
+      expression: (parenthesized_expression
+        (identifier))
+      type_arguments: (type_arguments
+        (type_identifier)))
+    body: (class_body))
+  (interface_declaration
+    name: (type_identifier)
+    extends: (instantiation_expression
+      expression: (member_expression
+        object: (identifier)
+        property: (identifier))
+      type_arguments: (type_arguments
+        (type_identifier)))
+    body: (object_type)))

@@ -72,6 +72,8 @@ static void looking_ahead_marks_only_the_opening_angle(void) {
     enum Token token;
   } cases[] = {
     {"< /*empty*/ >(x)", COMMITTED_TYPE_ANGLE},
+    {"<// comment\n>(x)", COMMITTED_TYPE_ANGLE},
+    {"<A /* a */ , B /**/ >(x)", COMMITTED_TYPE_ANGLE},
     {"<>/*\n*/x", COMMITTED_TYPE_ANGLE},
     {"<> x", LESS_THAN},
     {"<F<>>\nx", COMMITTED_TYPE_ANGLE},
@@ -128,7 +130,36 @@ static void function_type_lookahead_leaves_the_opening_parenthesis(void) {
   tree_sitter_typescript_external_scanner_destroy(scanner);
 }
 
+static void test_hex_lookahead_marks_only_the_prefix(void) {
+  const bool valid[TOKEN_COUNT] = {
+    [SIMPLE_ESCAPE] = true,
+    [STRING_HEX_START] = true
+  };
+  ScannerState state = {0};
+  TestInput input = input_for("\\x41");
+  assert(scan(&state, &input.lexer, valid));
+  assert(
+    input.lexer.result_symbol == STRING_HEX_START &&
+    input.end == 2 &&
+    input.position == 4
+  );
+}
+
+static void block_comment_lookahead_preserves_the_line_break(void) {
+  ScannerState state = {0}, restored = {0};
+  char buffer[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
+  const bool valid[TOKEN_COUNT] = {[BLOCK_COMMENT_START] = true};
+  TestInput input = input_for("/*\n*/x");
+  assert(scan(&state, &input.lexer, valid));
+  assert(input.end == 2 && input.position == 5);
+  unsigned length = serialize(&state, buffer);
+  deserialize(&restored, buffer, length);
+  assert(restored.after_line_break);
+}
+
 int main(void) {
+  block_comment_lookahead_preserves_the_line_break();
+  test_hex_lookahead_marks_only_the_prefix();
   function_and_regexp_context_survive_serialization();
   looking_ahead_marks_only_the_opening_angle();
   function_type_lookahead_leaves_the_opening_parenthesis();

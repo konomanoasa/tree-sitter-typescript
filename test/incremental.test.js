@@ -42,6 +42,78 @@ function snapshot(node) {
 
 for (const { name, source, before, after } of [
   {
+    name: "removing a declaration makes escaped yield an invalid operator before of",
+    source: String.raw`for (let \u0079ield of xs);`,
+    before: "let \\u0079ield",
+    after: "\\u0079ield",
+  },
+  {
+    name: "an escaped this parameter cannot become a this expression",
+    source: String.raw`(\u0074his) => 1;`,
+    before: ") => 1",
+    after: ")",
+  },
+  {
+    name: "an async enclosing function changes the legality of a type parameter",
+    source: "function f() { type R<T, await> = T; }",
+    before: "function f",
+    after: "async function f",
+  },
+  {
+    name: "a line break inside a comment separates async from a let arrow",
+    source: "async /*\n*/ let => 1;",
+    before: "/*\n*/",
+    after: "/**/",
+  },
+  {
+    name: "removing a qualifier turns implements into a new heritage clause",
+    source: "interface I extends ns.implements<T> {}",
+    before: "ns.implements",
+    after: "implements",
+  },
+  {
+    name: "an async function disallows the module shorthand await",
+    source: "{ const result = {await}; }",
+    before: "{ const",
+    after: "async function f() { const",
+  },
+  {
+    name: "changing the loop operator rechecks a bare yield",
+    source: "for (yield in items);",
+    before: " in ",
+    after: " of ",
+  },
+  {
+    name: "changing this to a parameter name limits a predicate to a return type",
+    source: "type P = this is T;",
+    before: "this",
+    after: "value",
+  },
+  {
+    name: "an empty index signature cannot become an empty computed method",
+    source: "class C { []: T; }",
+    before: "[]: T;",
+    after: "[]() {}",
+  },
+  {
+    name: "a modified parameter cannot split a readonly modifier from its binding",
+    source: "function f(readonly x) {}",
+    before: "readonly x",
+    after: "readonly\nx",
+  },
+  {
+    name: "removing the second operand of a const union leaves the assertion incomplete",
+    source: "<const | T>x;",
+    before: "| T>",
+    after: "| >",
+  },
+  {
+    name: "restoring a block comment closer before a nested generic type",
+    source: "/*note*/ type T = A<B<C>>;",
+    before: "note*/",
+    after: "note*",
+  },
+  {
     name: "removing and restoring the module specifier of a conditional import",
     source: 'if (ok) import x from "m"; else fallback();',
     before: 'from "m";',
@@ -147,6 +219,37 @@ for (const { name, source, before, after } of [
     );
   });
 }
+
+test("the next declaration determines whether static crosses the line break", () => {
+  const parser = createParser();
+  let source = "static\ntype;";
+  let tree = parser.parse(source);
+  for (const [before, after, owner] of [
+    ["type;", "type T = U;", "type_alias_declaration"],
+    ["type T = U;", "declare const x: T;", "ambient_declaration"],
+    ["declare const x: T;", "declare x;", "expression_statement"],
+    ["declare x;", "interface I {}", "interface_declaration"],
+    ["interface I {}", "type;", "expression_statement"],
+  ]) {
+    source = replace(tree, source, before, after);
+    tree = parser.parse(source, tree);
+    const root = tree.rootNode;
+    assert.equal(root.hasError, false, source);
+    const statement = root.firstNamedChild;
+    assert.equal(statement?.type, owner, source);
+    const modifier = owner !== "expression_statement";
+    assert.equal(
+      statement?.firstChild?.type,
+      modifier ? "static" : "identifier",
+    );
+    assert.equal(statement?.firstChild?.text, "static");
+    if (modifier) assert.equal(statement?.text, source);
+    assert.deepEqual(
+      snapshot(root),
+      snapshot(createParser().parse(source).rootNode),
+    );
+  }
+});
 
 test("editing a binding reclassifies source as an import phase or a default name", () => {
   const parser = createParser();
@@ -478,6 +581,25 @@ test("editing a return type reassigns the arrow to a function type or an express
     source = replace(tree, source, before, after);
     tree = parser.parse(source, tree);
     assert.equal(tree.rootNode.hasError, hasError, source);
+    assert.deepEqual(
+      snapshot(tree.rootNode),
+      snapshot(createParser().parse(source).rootNode),
+    );
+  }
+});
+
+test("changing the Unicode flag reclassifies the property and preserves template type substitution", () => {
+  const parser = createParser();
+  let source = `/\\p{Script=Greek}/u; type S<T> = \`\${T}\`;`;
+  let tree = parser.parse(source);
+  for (const [before, after] of [
+    ["/u;", "/;"],
+    ["/;", "/v;"],
+    ["/v;", "/u;"],
+  ]) {
+    source = replace(tree, source, before, after);
+    tree = parser.parse(source, tree);
+    assert.equal(tree.rootNode.hasError, false);
     assert.deepEqual(
       snapshot(tree.rootNode),
       snapshot(createParser().parse(source).rootNode),

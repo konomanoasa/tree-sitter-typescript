@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { identifierContinue, identifierStart } from "../unicode/characters.js";
-import { identifierTable } from "../unicode/ranges.js";
+import { identifierTable, rangeRows } from "../unicode/ranges.js";
 
 export const root = resolve(import.meta.dirname, "..");
 export const packageName = JSON.parse(
@@ -235,16 +235,18 @@ function tokenHeader(grammar) {
     "",
     `static const unsigned char ascii_identifier_kind[] = {${ascii.join(", ")}};`,
     "static const struct { uint32_t first, last; unsigned char kind; } id_ranges[] = {",
-    ...ranges.map((row) => `  {${row.join(", ")}},`),
+    ...rangeRows(ranges),
     "};",
     "static const char *const reserved_words[] = {",
     ...grammar.reserved.global.map(({ value }) => `  "${value}",`),
     "};",
-    "static const char *const type_member_modifiers[] = {",
-    ...grammar.rules._type_member_modifier_word.members.map(
-      ({ value }) => `  "${value}",`,
-    ),
-    "};",
+    ...["declaration", "type_member"].flatMap((kind) => [
+      `static const char *const ${kind}_modifiers[] = {`,
+      ...grammar.rules[`_${kind}_modifier_word`].members.map(
+        ({ value }) => `  "${value}",`,
+      ),
+      "};",
+    ]),
     "static const char *const predefined_types[] = {",
     ...grammar.rules.predefined_type.members
       .filter(({ type }) => type === "STRING")

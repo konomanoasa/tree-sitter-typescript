@@ -38,6 +38,8 @@ return 1 + ;
 
 ---
 
+
+
 ==================
 Script and module declarations share the same root
 ==================
@@ -216,6 +218,8 @@ i < n; i++) {}
 
 ---
 
+
+
 ==================
 An initializer array element inherits the restriction on unparenthesized in
 :error
@@ -224,6 +228,8 @@ for (let i = [key in obj];;) {}
 
 ---
 
+
+
 ==================
 A comma expression as a for-of source requires parentheses
 :error
@@ -231,6 +237,8 @@ A comma expression as a for-of source requires parentheses
 for (const entry of a, b) {}
 
 ---
+
+
 
 ==================
 Destructuring assignment accepts a member target with a default
@@ -262,6 +270,8 @@ v ?? a || b;
 
 ---
 
+
+
 ==================
 A unary expression cannot be the unparenthesized base of a power
 :error
@@ -269,6 +279,8 @@ A unary expression cannot be the unparenthesized base of a power
 -v ** x;
 
 ---
+
+
 
 ==================
 A newline ends a statement before as, satisfies or a prefix exclamation
@@ -398,6 +410,8 @@ A literal assignment target requires a complete expression
 
 ---
 
+
+
 ==================
 A declared binding may use a membership test as its array default in a loop
 ==================
@@ -423,6 +437,8 @@ An array assignment target keeps the for header restriction on in
 for ([x = k in obj] of values) {}
 
 ---
+
+
 
 ==================
 A function body may open on the line after its parameters
@@ -549,6 +565,8 @@ for (using of of x);
 
 ---
 
+
+
 ==================
 An async arrow parameter may be named as or satisfies
 ==================
@@ -646,7 +664,9 @@ async (a) /*
     expression: (arrow_function
       parameters: (formal_parameters
         (identifier))
-      (comment)
+      (comment
+        (comment_marker)
+        (comment_text))
       body: (identifier))))
 
 ==================
@@ -657,6 +677,8 @@ x = async b
 => d;
 
 ---
+
+
 
 ==================
 A type assertion is a destructuring or iteration target
@@ -707,6 +729,8 @@ A type assertion target cannot take a default value
 [x as T = 1] = y;
 
 ---
+
+
 
 ==================
 Destructuring and iteration targets keep unassignable expressions
@@ -791,6 +815,8 @@ async function f() {
 
 ---
 
+
+
 ==================
 A shorthand binding may name await or yield
 ==================
@@ -842,6 +868,8 @@ let { [key] = 1 } = x;
 
 ---
 
+
+
 ==================
 An object binding rest binds only an identifier
 :error
@@ -849,6 +877,8 @@ An object binding rest binds only an identifier
 let { ...[a] } = x;
 
 ---
+
+
 
 ==================
 An object binding rest cannot take a trailing comma
@@ -858,6 +888,8 @@ let { ...rest, } = x;
 
 ---
 
+
+
 ==================
 An escaped await cannot name a value where the word is a keyword
 :error
@@ -865,6 +897,8 @@ An escaped await cannot name a value where the word is a keyword
 async function f() { \u0061wait; }
 
 ---
+
+
 
 ==================
 An escaped await names a property or a value outside an async function
@@ -882,13 +916,19 @@ function g() { \u0061wait; }
       (expression_statement
         expression: (member_expression
           object: (identifier)
-          property: (identifier)))))
+          property: (identifier
+            part: (escape_sequence
+              value: (hex4_digits))
+            part: (identifier_text))))))
   (function_declaration
     name: (identifier)
     parameters: (formal_parameters)
     body: (statement_block
       (expression_statement
-        expression: (identifier)))))
+        expression: (identifier
+          part: (escape_sequence
+            value: (hex4_digits))
+          part: (identifier_text))))))
 
 ==================
 Await may precede a resource declaration keyword on the next line
@@ -906,7 +946,64 @@ second */ using resource of resources) {}
       name: (identifier)
       value: (identifier)))
   (for_of_statement
-    (comment)
+    (comment
+      (comment_marker)
+      (comment_text))
     left: (identifier)
     right: (identifier)
     body: (statement_block)))
+
+==================
+Module shorthand await and a bare yield on the left of in have different roles
+==================
+({await} = x);
+x = {await};
+for (yield in x);
+
+---
+
+(source_file
+  (expression_statement
+    expression: (parenthesized_expression
+      (assignment_expression
+        left: (assignment_object_pattern
+          (identifier))
+        right: (identifier))))
+  (expression_statement
+    expression: (assignment_expression
+      left: (identifier)
+      right: (object
+        (identifier))))
+  (for_in_statement
+    left: (yield_expression)
+    right: (identifier)
+    body: (empty_statement)))
+
+==================
+A resource declaration in a for-in head retains the binding and its escapes
+==================
+for (using \u0061wait in xs);
+for (await using handle in xs);
+
+---
+
+(source_file
+  (for_in_statement
+    left: (identifier
+      part: (escape_sequence
+        value: (hex4_digits))
+      part: (identifier_text))
+    right: (identifier)
+    body: (empty_statement))
+  (for_in_statement
+    left: (identifier)
+    right: (identifier)
+    body: (empty_statement)))
+
+==================
+An escaped yield cannot act as an operator in a generator
+:error
+==================
+function* f() { \u0079ield; }
+
+---

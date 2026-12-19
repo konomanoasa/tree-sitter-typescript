@@ -25,6 +25,14 @@ CompileFlags:
 ---
 If:
   PathMatch:
+    - test/scanner\.test\.c
+CompileFlags:
+  Add:
+    - -ferror-limit=0
+
+---
+If:
+  PathMatch:
     - bindings/node/.*\.cc
 CompileFlags:
   CompilationDatabase: build/Release

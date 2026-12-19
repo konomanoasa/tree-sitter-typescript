@@ -241,12 +241,14 @@ test("import phases and module attributes have distinct roles from names and wit
   const root = parser.parse(`import source source from "m";
 import.source(source);
 import.source;
+import.foo;
+new.foo;
 declare module "*" with { type: "css" } {}
 with (obj) {}`).rootNode;
   assert.equal(root.hasError, false);
   const roles = new Map();
   for (const { name, node } of query.captures(root)) {
-    if (["source", "with", "type"].includes(node.text)) {
+    if (["source", "with", "type", "foo"].includes(node.text)) {
       roles.set(node.startIndex, [node.text, name]);
     }
   }
@@ -258,6 +260,8 @@ with (obj) {}`).rootNode;
       ["source", "keyword.import"],
       ["source", "variable"],
       ["source", "keyword.import"],
+      ["foo", "variable.member"],
+      ["foo", "variable.member"],
       ["with", "keyword.import"],
       ["type", "property"],
       ["with", "keyword"],
@@ -290,7 +294,9 @@ test("a bare backslash has no escape role outside a regular expression", () => {
     ["/\\d/;", "character.special"],
   ]) {
     const captures = query.captures(parser.parse(source).rootNode);
-    const backslash = captures.findLast(({ node }) => node.text === "\\");
+    const backslash = captures.findLast(({ node }) =>
+      node.text.startsWith("\\"),
+    );
     assert.equal(backslash?.name ?? "", expected, source);
   }
 });
@@ -314,4 +320,45 @@ test("embedded regular expressions highlight references and repetition counts", 
       ],
     );
   }
+});
+
+test("Unicode property name, separator and value have distinct captures", () => {
+  const parser = createParser();
+  const query = new Parser.Query(language, language.HIGHLIGHTS_QUERY);
+  for (const flags of ["u", "v"]) {
+    const root = parser.parse(`/\\p{Script=Greek}/${flags};`).rootNode;
+    const final = new Map(
+      query.captures(root).map(({ node, name }) => [node.text, name]),
+    );
+    assert.deepEqual(
+      ["\\p", "Script", "=", "Greek"].map((key) => final.get(key)),
+      [
+        "character.special",
+        "character.special",
+        "punctuation.delimiter",
+        "character.special",
+      ],
+    );
+  }
+});
+
+test("comments capture only their original leaves", () => {
+  const root = createParser().parse("#!run\n/* note */ x; //y").rootNode;
+  assert.equal(root.hasError, false);
+  const query = new Parser.Query(language, language.HIGHLIGHTS_QUERY);
+  assert.deepEqual(
+    query
+      .captures(root)
+      .filter(({ name }) => name === "comment")
+      .map(({ node }) => [node.text, node.childCount]),
+    [
+      ["#!", 0],
+      ["run", 0],
+      ["/*", 0],
+      [" note ", 0],
+      ["*/", 0],
+      ["//", 0],
+      ["y", 0],
+    ],
+  );
 });

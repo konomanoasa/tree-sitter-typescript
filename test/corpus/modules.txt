@@ -204,6 +204,8 @@ import.source(, options);
 
 ---
 
+
+
 ==================
 An import alias cannot take a source phase modifier
 :error
@@ -211,6 +213,8 @@ An import alias cannot take a source phase modifier
 import source M = require("m");
 
 ---
+
+
 
 ==================
 A deferred static import requires a namespace
@@ -220,6 +224,8 @@ import defer {value} from "m";
 
 ---
 
+
+
 ==================
 An import alias requires an identifier after the dot
 :error
@@ -228,6 +234,8 @@ import Value = Api.default;
 
 ---
 
+
+
 ==================
 A default interface declaration requires a name
 :error
@@ -235,6 +243,8 @@ A default interface declaration requires a name
 export default interface {}
 
 ---
+
+
 
 ==================
 An ambient module separates its attribute type from the declaration body across line breaks
@@ -283,6 +293,8 @@ declare module "m" with T {}
 
 ---
 
+
+
 ==================
 A module with an identifier name cannot take import attributes
 :error
@@ -291,6 +303,8 @@ declare module M with {} {}
 
 ---
 
+
+
 ==================
 A namespace declaration requires a body
 :error
@@ -298,6 +312,8 @@ A namespace declaration requires a body
 namespace N;
 
 ---
+
+
 
 ==================
 A global augmentation in an ambient module needs no declare keyword
@@ -366,3 +382,49 @@ import y = require;
   (import_alias_declaration
     name: (identifier)
     value: (type_identifier)))
+
+==================
+An assignment starting with a literal is an import source and not an alias name
+==================
+import false = ns;
+import this = ns;
+import alias = ns;
+
+---
+
+(source_file
+  (import_declaration
+    source: (assignment_expression
+      left: (boolean)
+      right: (identifier)))
+  (import_declaration
+    source: (assignment_expression
+      left: (this)
+      right: (identifier)))
+  (import_alias_declaration
+    name: (identifier)
+    value: (type_identifier)))
+
+==================
+Unrecognized meta-property names retain their spelling as properties
+==================
+new . foo;
+import.foo("m");
+import.default;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (meta_property
+      property: (identifier)))
+  (expression_statement
+    expression: (call_expression
+      function: (meta_property
+        property: (identifier))
+      arguments: (arguments
+        (string
+          (string_content)))))
+  (expression_statement
+    expression: (meta_property
+      property: (identifier))))

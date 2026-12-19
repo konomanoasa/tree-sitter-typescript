@@ -472,7 +472,7 @@ test("generic arrow heads distinguish a leading variance modifier from later mod
     assert.equal(parser.parse(source).rootNode.hasError, hasError, source);
 });
 
-test("regular expression flags preserve the pattern body, surrogate pair and lazy modifier", () => {
+test("regular expression flags preserve the pattern body, supplementary identifier and lazy modifier", () => {
   const parser = createParser();
   for (const flags of ["", "u", "v"]) {
     const root = parser.parse(`/(?<😀>a)\\1{2}?/${flags};`).rootNode;
@@ -480,10 +480,96 @@ test("regular expression flags preserve the pattern body, surrogate pair and laz
     const [pattern] = root.descendantsOfType("regex_pattern");
     assert.equal(pattern.childForFieldName("body")?.type, "regex_disjunction");
     assert.equal(
-      pattern.descendantsOfType("regex_unicode_surrogate_pair")[0].text,
+      pattern.descendantsOfType("regex_identifier_text")[0].text,
       "😀",
     );
     const [quantifier] = pattern.descendantsOfType("regex_quantifier");
     assert.equal(quantifier.childForFieldName("modifier")?.text, "?");
   }
+});
+
+test("const assertions keep compound types distinct from the bare keyword", () => {
+  const parser = createParser();
+  for (const [text, kind] of [
+    ["const", "const"],
+    [String.raw`\u0063onst`, "const"],
+    [String.raw`con\u{73}t[]`, "array_type"],
+    [String.raw`\u0063onst.T`, "nested_type_identifier"],
+    ["const[]", "array_type"],
+    ["const.T", "nested_type_identifier"],
+    ["const | U", "union_type"],
+    ["const & U", "intersection_type"],
+    ["const[K]", "indexed_access_type"],
+    ["const<T>", "generic_type"],
+    ["const?", "optional_type"],
+  ]) {
+    for (const source of [`<${text}>x;`, `x as ${text};`]) {
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      const assertion = root.firstNamedChild?.firstNamedChild;
+      const type = assertion?.childForFieldName("type");
+      assert.equal(type?.type, kind, source);
+      assert.equal(type?.text, text, source);
+    }
+  }
+});
+
+test("optional tags retain the operator, type arguments and template", () => {
+  const parser = createParser();
+  for (const { source, tag, types } of [
+    { source: "f?.`x`;", tag: "f" },
+    { source: "f?.<T>`x`;", tag: "f", types: "<T>" },
+    { source: "f?.g?.<T>`x`;", tag: "f?.g", types: "<T>" },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const node = root.descendantsOfType("tagged_template")[0];
+    assert.equal(node.childForFieldName("tag")?.text, tag);
+    assert.equal(node.child(1)?.type, "?.");
+    assert.equal(node.childForFieldName("type_arguments")?.text, types);
+    assert.equal(node.childForFieldName("template")?.text, "`x`");
+  }
+});
+
+test("a modifier can precede a rest or destructured parameter and can itself be a name", () => {
+  const parser = createParser();
+  for (const [parameter, binding] of [
+    ["static\n{x}", "{x}"],
+    ["public readonly [x]", "[x]"],
+    ["async ...xs: T[]", "xs"],
+    ["export\nx", "x"],
+    ["in out x", "x"],
+  ]) {
+    const source = `function f(${parameter}, static) {}`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const params = root.descendantsOfType("formal_parameters")[0];
+    const first = params.namedChild(0);
+    assert.equal(first?.type, "parameter_property");
+    assert.equal(first?.childForFieldName("name")?.text, binding);
+    assert.equal(params.namedChild(1)?.type, "identifier");
+  }
+});
+
+test("incomplete syntax and reserved names in restricted positions still produce errors", () => {
+  const parser = createParser();
+  for (const source of [
+    "const,;",
+    "const\nfoo();",
+    "function f(const x) {}",
+    "class C { static public {} }",
+    "class C implements default {}",
+    "@default class C {}",
+    "import x = false;",
+    "import x = ns.default;",
+    "function f(): await is T {}",
+    "function* g() { function f(): yield is T {} }",
+    "async function f() { ({await} = x); }",
+    "type R = F<#x>;",
+    "type R = A\n?;",
+    "a?.;",
+    "new.;",
+    "import.;",
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
 });
