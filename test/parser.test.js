@@ -63,6 +63,32 @@ test("iteration targets prefer patterns and retain other complete literals", () 
     assert.equal(parser.parse(source).rootNode.hasError, true, source);
 });
 
+test("iteration declarations keep the keyword and only the bindings present in the source", () => {
+  const parser = createParser();
+  for (const keyword of ["let", "const", "var"]) {
+    for (const [head, left, right] of [
+      ["of x", [keyword], "x"],
+      ["of of", [keyword], "of"],
+      ["of of x", [keyword, "of"], "x"],
+      ["in x.y", [keyword], "x.y"],
+    ]) {
+      const source = `for (${keyword} ${head});`;
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      const loop = root.namedChild(0);
+      assert.ok(loop);
+      assert.deepEqual(
+        loop.childrenForFieldName("left").map((node) => node.text),
+        left,
+        source,
+      );
+      assert.equal(loop.childForFieldName("right")?.text, right, source);
+    }
+    const source = `for (${keyword} of x.y);`;
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+  }
+});
+
 test("classic for headers own declaration keywords, declarators and separators", () => {
   const parser = createParser();
   for (const keyword of ["var", "let", "const", "using", "await using"]) {
@@ -156,6 +182,56 @@ test("methods and nested arrows own the context of their default expressions", (
       .map((node) => node.text),
     ["await(a)", "await(d)"],
   );
+});
+
+test("a class computed name distinguishes an await reference from a property name or nested function body", () => {
+  const parser = createParser();
+  for (const source of [
+    "class C { [await] = x; }",
+    "const C = class { static [await] = {await: x}; };",
+    "class C { [await] = x; [await: string]: T; }",
+    "class C { [await] = x; m() { return await; } }",
+    "function f() { class C { [await] = await; } }",
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const name = root.descendantsOfType("computed_property_name")[0];
+    assert.equal(name.namedChild(0)?.type, "identifier", source);
+  }
+  for (const source of [
+    "async function f() { class C { [await] = x; } }",
+    "export class C { [await] = x; }",
+    "export default class { [await] = x; }",
+    "class C { x = await; [await] = y; }",
+    "class C { [await] = x; m(p = await) {} }",
+    "class C { [await] = () => await; }",
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+});
+
+test("computed names and statements after a field recover the enclosing async generator context", () => {
+  const source = `async function* f() {
+    class C {
+      [await(k)] = await(v);
+      static [yield(k)] = yield(v)
+      next = async () => await(w);
+      text = await "s";
+      fraction = yield .5;
+    }
+    await(x);
+    yield(y);
+  }`;
+  const root = createParser().parse(source).rootNode;
+  assert.equal(root.hasError, false);
+  for (const [type, expected] of [
+    ["await_expression", ["await(k)", "await(w)", 'await "s"', "await(x)"]],
+    ["yield_expression", ["yield(k)", "yield .5", "yield(y)"]],
+    ["call_expression", ["await(v)", "yield(v)"]],
+  ])
+    assert.deepEqual(
+      root.descendantsOfType(type).map((node) => node.text),
+      expected,
+    );
 });
 
 test("class constructor names select a signature and preserve the spelling of its name", () => {

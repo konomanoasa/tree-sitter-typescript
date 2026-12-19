@@ -606,10 +606,55 @@ async function g() {
         body: (empty_statement)))))
 
 ==================
-A for-of head without await cannot start with async of
-:error
+An async identifier can be a for-of target
 ==================
 for (async of x);
+
+---
+
+(source_file
+  (for_of_statement
+    left: (identifier)
+    right: (identifier)
+    body: (empty_statement)))
+
+==================
+A line break before the arrow keeps the parameters and body together
+==================
+x = (b)
+=> d;
+b
+=> c;
+async (a) /*
+*/ => a;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (assignment_expression
+      left: (identifier)
+      right: (arrow_function
+        parameters: (formal_parameters
+          (identifier))
+        body: (identifier))))
+  (expression_statement
+    expression: (arrow_function
+      parameters: (identifier)
+      body: (identifier)))
+  (expression_statement
+    expression: (arrow_function
+      parameters: (formal_parameters
+        (identifier))
+      (comment)
+      body: (identifier))))
+
+==================
+An unparenthesized async arrow parameter must share a line with the arrow
+:error
+==================
+x = async b
+=> d;
 
 ---
 

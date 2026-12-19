@@ -6,7 +6,7 @@
 [![PyPI](https://img.shields.io/pypi/v/konomanoasa-tree-sitter-typescript)](https://pypi.org/project/konomanoasa-tree-sitter-typescript/)
 
 [Tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for
-TypeScript 7.0.2.
+TypeScript 7.1.2.
 
 ## Installation
 
@@ -21,9 +21,11 @@ npm ci
 npm test
 ```
 
-## Specification
+## Specifications
 
-[TypeScript documentation](https://www.typescriptlang.org/docs/)
+- [TypeScript documentation](https://www.typescriptlang.org/docs/)
+- [ECMAScript 2026 regular expression patterns](https://tc39.es/ecma262/2026/multipage/text-processing.html#sec-patterns)
+- [ECMAScript 2026 Annex B regular expression patterns](https://tc39.es/ecma262/2026/multipage/additional-ecmascript-features-for-web-browsers.html#sec-regular-expressions-patterns)
 
 ## Licenses
 

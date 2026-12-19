@@ -48,6 +48,12 @@ for (const { name, source, before, after } of [
     after: "from ;",
   },
   {
+    name: "restoring the attribute type separates it from the ambient module body",
+    source: 'declare module "*" with { type: "css" } { export default sheet; }',
+    before: 'type: "css"',
+    after: "type:",
+  },
+  {
     name: "changing a reserved word inside nested parentheses rechecks the type argument",
     source: "type R = F<((/* gap */ function))>;",
     before: "function",
@@ -64,6 +70,25 @@ for (const { name, source, before, after } of [
     source: String.raw`class C { async "\u0063onstructor"() { await; } }`,
     before: String.raw`\u0063`,
     after: String.raw`\u0064`,
+  },
+  {
+    name: "an await reference in a later field invalidates a bare computed await name",
+    source: "class C { [await] = x; y = value; } await(z);",
+    before: "y = value",
+    after: "y = await",
+  },
+  {
+    name: "removing and restoring a field initializer keeps await scoped to its value",
+    source:
+      "async function f() { class C { x = await; [await(k)] = await(v); } await(z); }",
+    before: "x = await;",
+    after: "x = ;",
+  },
+  {
+    name: "adding a line break after a bare async parameter invalidates the arrow",
+    source: "x = async b /* gap */ => d;",
+    before: "/* gap */",
+    after: "/*\ngap */",
   },
   {
     name: "removing the separator after readonly invalidates the next accessor",
@@ -123,6 +148,32 @@ for (const { name, source, before, after } of [
   });
 }
 
+test("editing a binding reclassifies source as an import phase or a default name", () => {
+  const parser = createParser();
+  let source = 'import source from "m";';
+  let tree = parser.parse(source);
+  for (const [before, after, phase, binding] of [
+    ['"m"', 'from "m"', "source", "from"],
+    ['from "m"', '"m"', undefined, "source"],
+  ]) {
+    source = replace(tree, source, before, after);
+    tree = parser.parse(source, tree);
+    const root = tree.rootNode;
+    assert.equal(root.hasError, false, source);
+    const declaration = root.descendantsOfType("import_declaration")[0];
+    assert.equal(declaration.childForFieldName("phase")?.type, phase, source);
+    assert.equal(
+      declaration.childForFieldName("clause")?.text,
+      binding,
+      source,
+    );
+    assert.deepEqual(
+      snapshot(root),
+      snapshot(createParser().parse(source).rootNode),
+    );
+  }
+});
+
 test("editing a property changes a pattern into a literal and back without losing the shorthand default", () => {
   const parser = createParser();
   let source = "({x = 0, p: a} = y);";
@@ -169,6 +220,34 @@ test("editing a static setter into a method moves the parameter under formal_par
     assert.equal(
       method.childForFieldName(isSetter ? "parameter" : "parameters")?.text,
       isSetter ? "x: T" : "(x: T)",
+    );
+    assert.deepEqual(
+      snapshot(root),
+      snapshot(createParser().parse(source).rootNode),
+    );
+  }
+});
+
+test("editing a later initializer reclassifies await in an earlier computed name", () => {
+  const parser = createParser();
+  let source = "class C { [await(k)] = x; y = value; } await(z);";
+  let tree = parser.parse(source);
+  for (const [before, after, expected] of [
+    ["value", "await(v)", "await_expression"],
+    ["await(v)", "await #x", "call_expression"],
+    ["await #x", "yield #x", "call_expression"],
+    ["yield #x", "value", "call_expression"],
+  ]) {
+    source = replace(tree, source, before, after);
+    tree = parser.parse(source, tree);
+    const root = tree.rootNode;
+    assert.equal(root.hasError, false, source);
+    const name = root.descendantsOfType("computed_property_name")[0];
+    assert.equal(name.namedChild(0)?.type, expected, source);
+    assert.equal(
+      root.lastNamedChild?.childForFieldName("expression")?.type,
+      "await_expression",
+      source,
     );
     assert.deepEqual(
       snapshot(root),
@@ -393,7 +472,7 @@ test("editing a return type reassigns the arrow to a function type or an express
     ["=> d", "=> d => b", false],
     ["/* gap */", "/*\ngap */", false],
     ["=> d => b", "=> d", true],
-    ["T", "T[]", true],
+    ["T", "T[]", false],
     ["/*\ngap */", "/* gap */", false],
   ]) {
     source = replace(tree, source, before, after);

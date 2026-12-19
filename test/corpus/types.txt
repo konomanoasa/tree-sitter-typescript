@@ -161,6 +161,50 @@ interface I {
           (type_identifier))))))
 
 ==================
+An index signature on the line after an opening brace or a semicolon is a member
+==================
+interface I {
+  [key: string]: T;
+  [k]: T;
+}
+class C {
+  [key: string]: T;
+  [k] = 1;
+}
+
+---
+
+(source_file
+  (interface_declaration
+    name: (type_identifier)
+    body: (object_type
+      (index_signature
+        name: (identifier)
+        index: (type_annotation
+          (predefined_type))
+        type: (type_annotation
+          (type_identifier)))
+      (property_signature
+        name: (computed_property_name
+          (identifier))
+        type: (type_annotation
+          (type_identifier)))))
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (index_signature
+        name: (identifier)
+        index: (type_annotation
+          (predefined_type))
+        type: (type_annotation
+          (type_identifier)))
+      (class_field
+        name: (computed_property_name
+          (identifier))
+        value: (number
+          (decimal_digits))))))
+
+==================
 Conditional and inferred constraints each belong to their own type
 ==================
 type A = infer U extends string ? U : never;
@@ -348,6 +392,61 @@ class C implements string<T>, any {}
         (type_identifier)))
     implements: (type_identifier)
     body: (class_body)))
+
+==================
+A type operator keyword before a dot begins a qualified type name
+==================
+let a: keyof.T;
+let b: readonly.T[];
+let c: unique . T;
+type D<T> = T extends infer.U ? T : never;
+let e: keyof.5;
+
+---
+
+(source_file
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (nested_type_identifier
+          module: (type_identifier)
+          name: (type_identifier)))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (array_type
+          element: (nested_type_identifier
+            module: (type_identifier)
+            name: (type_identifier))))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (nested_type_identifier
+          module: (type_identifier)
+          name: (type_identifier)))))
+  (type_alias_declaration
+    name: (type_identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    value: (conditional_type
+      check: (type_identifier)
+      extends: (nested_type_identifier
+        module: (type_identifier)
+        name: (type_identifier))
+      consequence: (type_identifier)
+      alternative: (predefined_type)))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (type_operator
+          type: (literal_type
+            (number
+              (decimal_digits))))))))
 
 ==================
 The intrinsic keyword is the whole value of a type alias

@@ -235,6 +235,36 @@ test("the CLI selects TypeScript for .ts and highlights type, value and contextu
   );
 });
 
+test("import phases and module attributes have distinct roles from names and with statements", () => {
+  const parser = createParser();
+  const query = new Parser.Query(language, language.HIGHLIGHTS_QUERY);
+  const root = parser.parse(`import source source from "m";
+import.source(source);
+import.source;
+declare module "*" with { type: "css" } {}
+with (obj) {}`).rootNode;
+  assert.equal(root.hasError, false);
+  const roles = new Map();
+  for (const { name, node } of query.captures(root)) {
+    if (["source", "with", "type"].includes(node.text)) {
+      roles.set(node.startIndex, [node.text, name]);
+    }
+  }
+  assert.deepEqual(
+    [...roles.values()],
+    [
+      ["source", "keyword.import"],
+      ["source", "variable"],
+      ["source", "keyword.import"],
+      ["source", "variable"],
+      ["source", "keyword.import"],
+      ["with", "keyword.import"],
+      ["type", "property"],
+      ["with", "keyword"],
+    ],
+  );
+});
+
 test("built-in types select only the keyword or the standalone type leaf", () => {
   const parser = createParser();
   const query = new Parser.Query(language, language.HIGHLIGHTS_QUERY);

@@ -113,6 +113,106 @@ import.defer(path);
       source: (identifier))))
 
 ==================
+Source imports distinguish the phase from the binding and keep their attributes
+==================
+import source source from "m" with { type: "wasm" };
+import.source(path, options);
+
+---
+
+(source_file
+  (import_declaration
+    clause: (import_clause
+      (identifier))
+    source: (string
+      (string_content))
+    attributes: (import_attributes
+      (import_attribute
+        key: (identifier)
+        value: (string
+          (string_content)))))
+  (expression_statement
+    expression: (import_call
+      source: (identifier)
+      options: (identifier))))
+
+==================
+Source phase imports retain absent, named and namespace bindings before type checking
+==================
+import source "a";
+import source {x} from "b";
+import source * as ns from "c";
+
+---
+
+(source_file
+  (import_declaration
+    source: (string
+      (string_content)))
+  (import_declaration
+    clause: (import_clause
+      (named_imports
+        (import_specifier
+          name: (identifier))))
+    source: (string
+      (string_content)))
+  (import_declaration
+    clause: (import_clause
+      (namespace_import
+        alias: (identifier)))
+    source: (string
+      (string_content))))
+
+==================
+Dynamic imports retain the written arguments including spreads and excess arguments
+==================
+import.source();
+import.source(...paths, options, extra,);
+
+---
+
+(source_file
+  (expression_statement
+    expression: (import_call))
+  (expression_statement
+    expression: (import_call
+      source: (spread_element
+        argument: (identifier))
+      options: (identifier)
+      (identifier))))
+
+==================
+Parentheses around the source meta-property make its call an ordinary call
+==================
+(import.source)(path);
+
+---
+
+(source_file
+  (expression_statement
+    expression: (call_expression
+      function: (parenthesized_expression
+        (meta_property))
+      arguments: (arguments
+        (identifier)))))
+
+==================
+A comma cannot replace a source import argument
+:error
+==================
+import.source(, options);
+
+---
+
+==================
+An import alias cannot take a source phase modifier
+:error
+==================
+import source M = require("m");
+
+---
+
+==================
 A deferred static import requires a namespace
 :error
 ==================
@@ -133,6 +233,69 @@ A default interface declaration requires a name
 :error
 ==================
 export default interface {}
+
+---
+
+==================
+An ambient module separates its attribute type from the declaration body across line breaks
+==================
+declare module "*"
+with { type: "css" | "text"; readonly key?: string }
+{ export default sheet; }
+declare module "other" with {};
+
+---
+
+(source_file
+  (ambient_declaration
+    declaration: (namespace_declaration
+      name: (string
+        (string_content))
+      attributes: (object_type
+        (property_signature
+          name: (identifier)
+          type: (type_annotation
+            (union_type
+              left: (literal_type
+                (string
+                  (string_content)))
+              right: (literal_type
+                (string
+                  (string_content))))))
+        (property_signature
+          name: (identifier)
+          type: (type_annotation
+            (predefined_type))))
+      body: (namespace_body
+        (export_declaration
+          value: (identifier)))))
+  (ambient_declaration
+    declaration: (namespace_declaration
+      name: (string
+        (string_content))
+      attributes: (object_type))))
+
+==================
+Ambient module attributes require braces
+:error
+==================
+declare module "m" with T {}
+
+---
+
+==================
+A module with an identifier name cannot take import attributes
+:error
+==================
+declare module M with {} {}
+
+---
+
+==================
+A namespace declaration requires a body
+:error
+==================
+namespace N;
 
 ---
 

@@ -578,7 +578,9 @@
 [
   "export"
   "as"
+  "defer"
   "from"
+  "source"
   "with"
 ] @keyword.import
 
@@ -687,10 +689,6 @@
 "using" @keyword
 
 [
-  (import_declaration
-    phase: "defer" @keyword.import)
-  (import_call
-    phase: "defer" @keyword.import)
   (import_declaration
     "type" @keyword.import)
   (import_alias_declaration

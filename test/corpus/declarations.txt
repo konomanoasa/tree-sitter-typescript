@@ -393,10 +393,54 @@ class A extends B { constructor() { super<T>(); } }
 ---
 
 ==================
-A super property cannot be private
+A super constructor and a private super property keep their distinct roles
+==================
+new super();
+new super;
+new super<T>();
+new super!.x();
+new super`a`;
+super.#x;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (new_expression
+      constructor: (super)
+      arguments: (arguments)))
+  (expression_statement
+    expression: (new_expression
+      constructor: (super)))
+  (expression_statement
+    expression: (new_expression
+      constructor: (super)
+      type_arguments: (type_arguments
+        (type_identifier))
+      arguments: (arguments)))
+  (expression_statement
+    expression: (new_expression
+      constructor: (member_expression
+        object: (non_null_expression
+          expression: (super))
+        property: (identifier))
+      arguments: (arguments)))
+  (expression_statement
+    expression: (new_expression
+      constructor: (tagged_template
+        tag: (super)
+        template: (template_string
+          (template_content)))))
+  (expression_statement
+    expression: (member_expression
+      object: (super)
+      property: (private_identifier))))
+
+==================
+A bare super cannot tag a template outside a constructor expression
 :error
 ==================
-class A extends B { m() { super.#x; } }
+super`a`;
 
 ---
 
@@ -501,6 +545,70 @@ class C {
             expression: (await_expression
               argument: (parenthesized_expression
                 (identifier)))))))))
+
+==================
+A computed await name coexists with private operands of await and yield
+==================
+class C {
+  [await] = x;
+  a = await #x;
+  b = yield #x;
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (class_field
+        name: (computed_property_name
+          (identifier))
+        value: (identifier))
+      (class_field
+        name: (identifier)
+        value: (await_expression
+          argument: (private_identifier)))
+      (class_field
+        name: (identifier)
+        value: (yield_expression
+          argument: (private_identifier))))))
+
+==================
+A private identifier cannot be a variable binding
+:error
+==================
+let #x = a;
+
+---
+
+==================
+Field initializers treat a bare await as an identifier
+==================
+class C { x = await; }
+async function f() {
+  class D { static x = await }
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (class_field
+        name: (identifier)
+        value: (identifier))))
+  (async_function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (class_declaration
+        name: (identifier)
+        body: (class_body
+          (class_field
+            name: (identifier)
+            value: (identifier)))))))
 
 ==================
 A class static block rejects await without an operand
