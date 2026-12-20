@@ -1,5 +1,7 @@
-The generated Unicode character ranges are derived from the Unicode Character Database,
-version 18.0.0. The following notice applies to these data.
+The generated character ranges are derived from the Unicode Character
+Database, version 15.1.0 for TypeScript identifiers and version 18.0.0
+for ECMAScript regular expressions.
+The following notice applies to these data.
 
 UNICODE LICENSE V3
 

@@ -92,6 +92,32 @@ label: function f() {}
       body: (statement_block))))
 
 ==================
+An ordinary function may use await and yield as labels and label references
+==================
+function f() {
+  await: for (;;) continue await;
+  yield: for (;;) break yield;
+}
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (labelled_statement
+        label: (identifier)
+        body: (for_statement
+          body: (continue_statement
+            label: (identifier))))
+      (labelled_statement
+        label: (identifier)
+        body: (for_statement
+          body: (break_statement
+            label: (identifier)))))))
+
+==================
 Top-level await has a parenthesized operand
 ==================
 await(value);
@@ -1005,5 +1031,21 @@ An escaped yield cannot act as an operator in a generator
 :error
 ==================
 function* f() { \u0079ield; }
+
+---
+
+==================
+A closed regular expression literal cannot contain an unclosed group
+:error
+==================
+const x = /(/;
+
+---
+
+==================
+A regular expression flag cannot be repeated
+:error
+==================
+const x = /a/gg;
 
 ---

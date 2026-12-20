@@ -4,7 +4,7 @@ import { createParser } from "./support/parser.js";
 
 function point(source, index) {
   const lines = source.slice(0, index).split("\n");
-  return { row: lines.length - 1, column: lines.at(-1)?.length ?? 0 };
+  return { row: lines.length - 1, column: lines.at(-1).length };
 }
 
 function replace(tree, source, before, after) {
@@ -41,6 +41,12 @@ function snapshot(node) {
 }
 
 for (const { name, source, before, after } of [
+  {
+    name: "an escaped identifier crosses the TypeScript Unicode version boundary",
+    source: String.raw`const \u{2EBF0} = 1;`,
+    before: "2EBF0",
+    after: "105C0",
+  },
   {
     name: "removing a declaration makes escaped yield an invalid operator before of",
     source: String.raw`for (let \u0079ield of xs);`,
@@ -179,6 +185,12 @@ for (const { name, source, before, after } of [
     source: "f<<T>(x: T) => T>(v);",
     before: "T>",
     after: "<T>",
+  },
+  {
+    name: "restoring a closing class bracket and slash recovers the Unicode pattern",
+    source: "const r = /[a/[b/[c]/u;",
+    before: "[c]/u;",
+    after: "[c",
   },
   {
     name: "nested type arguments recover after restoring the outer closing bracket",
@@ -495,6 +507,60 @@ test("editing the operator after a comment preserves the boundary of a bare inst
       .descendantsOfType("instantiation_expression")
       .map((node) => [node.startIndex, node.endIndex, node.text]);
     assert.deepEqual(spans, hasInstantiation ? [[14, 18, "f<T>"]] : []);
+    assert.deepEqual(
+      snapshot(root),
+      snapshot(createParser().parse(source).rootNode),
+    );
+  }
+});
+
+test("repairing an unclosed class leaves the next declaration's regexp intact", () => {
+  const parser = createParser();
+  const after = "const after = /[x]/u;";
+  let source = `const before = 0; const r = /[/[/[]/;\n${after}`;
+  let tree = parser.parse(source);
+  assert.equal(tree.rootNode.hasError, false);
+  for (const [before, replacement, error] of [
+    ["[]/;", "[;", true],
+    ["[;", "[];", true],
+    ["[];", "[]/;", false],
+  ]) {
+    source = replace(tree, source, before, replacement);
+    tree = parser.parse(source, tree);
+    const fresh = createParser().parse(source);
+    for (const root of [tree.rootNode, fresh.rootNode]) {
+      assert.equal(root.hasError, error, source);
+      assert.equal(root.type, "source_file");
+      assert.equal(root.firstNamedChild?.text, "const before = 0;");
+      const next = root.lastNamedChild;
+      assert.equal(next?.type, "lexical_declaration");
+      assert.equal(next?.text, after);
+      assert.equal(next?.descendantsOfType("regex_literal")[0]?.text, "/[x]/u");
+    }
+    if (!error)
+      assert.deepEqual(snapshot(tree.rootNode), snapshot(fresh.rootNode));
+  }
+});
+
+test("closing angles turn the inner comparisons into type arguments first", () => {
+  const parser = createParser();
+  let source = "a < b /* < */ < c.d < f<T(x); g<U>(y);";
+  let tree = parser.parse(source);
+  for (const [before, after, comparisons, lists] of [
+    ["T(", "T>(", 3, 2],
+    ["T>(", "T>>(", 2, 3],
+    ["T>>(", "T>>>>(", 0, 5],
+    ["T>>>>(", "T(", 4, 1],
+  ]) {
+    source = replace(tree, source, before, after);
+    tree = parser.parse(source, tree);
+    const root = tree.rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.equal(
+      root.descendantsOfType("binary_expression").length,
+      comparisons,
+    );
+    assert.equal(root.descendantsOfType("type_arguments").length, lists);
     assert.deepEqual(
       snapshot(root),
       snapshot(createParser().parse(source).rootNode),

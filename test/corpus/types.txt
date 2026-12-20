@@ -595,6 +595,35 @@ is T) {}
 
 
 ==================
+A type operator before is on the next line takes is as its operand
+==================
+type D = (readonly: unknown) => readonly
+is;
+let x: keyof
+is[];
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (function_type
+      parameters: (formal_parameters
+        (typed_parameter
+          name: (identifier)
+          type: (type_annotation
+            (predefined_type))))
+      return_type: (type_operator
+        type: (type_identifier))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (type_operator
+          type: (array_type
+            element: (type_identifier)))))))
+
+==================
 A function type may take an object pattern with one property
 ==================
 type F = ({ a }: T) => U;
@@ -1024,6 +1053,100 @@ let g: asserts x is T;
         (asserts_predicate
           parameter: (identifier)
           type: (type_identifier))))))
+
+==================
+Function types and signatures nested in ordinary functions can name await or yield in a predicate
+==================
+type F = (x: A) => await is T;
+function* g() {
+  let h: (x: A) => yield is T;
+}
+function f() {
+  function g(): await is T {}
+  type I = { m(): await is T };
+}
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (function_type
+      parameters: (formal_parameters
+        (typed_parameter
+          name: (identifier)
+          type: (type_annotation
+            (type_identifier))))
+      return_type: (type_predicate
+        parameter: (identifier)
+        type: (type_identifier))))
+  (generator_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (lexical_declaration
+        (variable_declarator
+          name: (identifier)
+          type: (type_annotation
+            (function_type
+              parameters: (formal_parameters
+                (typed_parameter
+                  name: (identifier)
+                  type: (type_annotation
+                    (type_identifier))))
+              return_type: (type_predicate
+                parameter: (identifier)
+                type: (type_identifier))))))))
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (function_declaration
+        name: (identifier)
+        parameters: (formal_parameters)
+        return_type: (type_annotation
+          (type_predicate
+            parameter: (identifier)
+            type: (type_identifier)))
+        body: (statement_block))
+      (type_alias_declaration
+        name: (type_identifier)
+        value: (object_type
+          (method_signature
+            name: (identifier)
+            parameters: (formal_parameters)
+            return_type: (type_annotation
+              (type_predicate
+                parameter: (identifier)
+                type: (type_identifier)))))))))
+
+==================
+A constructor type returns a type predicate like a function type
+==================
+type F = new () => x is T;
+type G = abstract new (x: A) => x is T;
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (constructor_type
+      parameters: (formal_parameters)
+      return_type: (type_predicate
+        parameter: (identifier)
+        type: (type_identifier))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (constructor_type
+      parameters: (formal_parameters
+        (typed_parameter
+          name: (identifier)
+          type: (type_annotation
+            (type_identifier))))
+      return_type: (type_predicate
+        parameter: (identifier)
+        type: (type_identifier)))))
 
 ==================
 A trailing type question mark does not consume a tuple label or conditional separator

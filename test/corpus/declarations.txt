@@ -90,6 +90,62 @@ const Model = @sealed class {};
         body: (class_body)))))
 
 ==================
+A decorator takes a left-hand-side expression that ends before an element access
+==================
+@x! class A {}
+@x`t` class B {}
+@import.meta class C {}
+class D {
+  @x.y[k]() {}
+  @f()
+  [k] = 1;
+}
+
+---
+
+(source_file
+  (class_declaration
+    (decorator
+      expression: (non_null_expression
+        expression: (identifier)))
+    name: (identifier)
+    body: (class_body))
+  (class_declaration
+    (decorator
+      expression: (tagged_template
+        tag: (identifier)
+        template: (template_string
+          (template_content))))
+    name: (identifier)
+    body: (class_body))
+  (class_declaration
+    (decorator
+      expression: (meta_property))
+    name: (identifier)
+    body: (class_body))
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (method_definition
+        (decorator
+          expression: (member_expression
+            object: (identifier)
+            property: (identifier)))
+        name: (computed_property_name
+          (identifier))
+        parameters: (formal_parameters)
+        body: (statement_block))
+      (class_field
+        (decorator
+          expression: (call_expression
+            function: (identifier)
+            arguments: (arguments)))
+        name: (computed_property_name
+          (identifier))
+        value: (number
+          (decimal_digits))))))
+
+==================
 A class extends a generic member of a call result
 ==================
 class C extends make().Base<T> {}
@@ -451,6 +507,43 @@ super.#x;
       property: (private_identifier))))
 
 ==================
+A super constructor without arguments can be compared or end a decorator
+==================
+new super < T;
+new super! << 1;
+class C {
+  @new super
+  [x]() {}
+}
+
+---
+
+(source_file
+  (expression_statement
+    expression: (binary_expression
+      left: (new_expression
+        constructor: (super))
+      right: (identifier)))
+  (expression_statement
+    expression: (binary_expression
+      left: (new_expression
+        constructor: (non_null_expression
+          expression: (super)))
+      right: (number
+        (decimal_digits))))
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (method_definition
+        (decorator
+          expression: (new_expression
+            constructor: (super)))
+        name: (computed_property_name
+          (identifier))
+        parameters: (formal_parameters)
+        body: (statement_block)))))
+
+==================
 A bare super cannot tag a template outside a constructor expression
 :error
 ==================
@@ -784,6 +877,26 @@ class C extends {} {}
     name: (identifier)
     implements: (boolean)
     body: (class_body)))
+
+==================
+A decorator in an ordinary function can name await
+==================
+function f() {
+  @await class C {}
+}
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (class_declaration
+        (decorator
+          expression: (identifier))
+        name: (identifier)
+        body: (class_body)))))
 
 ==================
 Empty declarations do not consume the next statement or split a binding across lines

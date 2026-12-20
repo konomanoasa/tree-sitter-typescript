@@ -5566,6 +5566,18 @@
         "required": true,
         "types": [
           {
+            "type": "array",
+            "named": true
+          },
+          {
+            "type": "async_function_expression",
+            "named": true
+          },
+          {
+            "type": "async_generator_expression",
+            "named": true
+          },
+          {
             "type": "bigint",
             "named": true
           },
@@ -5578,7 +5590,27 @@
             "named": true
           },
           {
+            "type": "class_expression",
+            "named": true
+          },
+          {
+            "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_expression",
+            "named": true
+          },
+          {
             "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "import_call",
+            "named": true
+          },
+          {
+            "type": "instantiation_expression",
             "named": true
           },
           {
@@ -5586,7 +5618,15 @@
             "named": true
           },
           {
+            "type": "meta_property",
+            "named": true
+          },
+          {
             "type": "new_expression",
+            "named": true
+          },
+          {
+            "type": "non_null_expression",
             "named": true
           },
           {
@@ -5598,6 +5638,10 @@
             "named": true
           },
           {
+            "type": "object",
+            "named": true
+          },
+          {
             "type": "parenthesized_expression",
             "named": true
           },
@@ -5606,7 +5650,19 @@
             "named": true
           },
           {
+            "type": "regex_literal",
+            "named": true
+          },
+          {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "tagged_template",
+            "named": true
+          },
+          {
+            "type": "template_string",
             "named": true
           },
           {

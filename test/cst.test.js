@@ -310,6 +310,7 @@ test("UTF-16 buffer boundaries preserve the source text of each leaf", () => {
   for (const [source, expected] of [
     ["let 𝒜x = 1;", "𝒜x"],
     ["let a𝒜b = 1;", "a𝒜b"],
+    ["const𝒜x = 1;", "const𝒜x"],
     ["const r = /a😀b/u;", "😀"],
     ["const r = /(?<a𝒜b>x)/u;", "a𝒜b"],
   ]) {
@@ -319,6 +320,19 @@ test("UTF-16 buffer boundaries preserve the source text of each leaf", () => {
       assert.equal(root.hasError, false, source);
       assert.equal(root.descendantForIndex(index).text, expected, source);
     }
+  }
+});
+
+test("UTF-16 buffer boundaries do not end a keyword before a supplementary letter", () => {
+  const parser = createParser();
+  for (const source of ["export const𝒜x = 1;", "x = y in𝒜;"]) {
+    const index = source.search(/[\ud800-\udbff]/);
+    for (let bufferSize = 2; bufferSize <= index + 2; bufferSize++)
+      assert.equal(
+        parser.parse(source, null, { bufferSize }).rootNode.hasError,
+        true,
+        `${source} ${bufferSize}`,
+      );
   }
 });
 

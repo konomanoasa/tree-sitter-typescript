@@ -1,20 +1,12 @@
 import data from "./properties.json" with { type: "json" };
-import { characterClass, withCharacters } from "./ranges.js";
+import { withCharacters } from "./ranges.js";
 
-export const identifierStart = withCharacters(data.properties.ID_Start, {
-  add: "$_",
-});
-export const identifierContinue = withCharacters(data.properties.ID_Continue, {
-  add: "$\u200c\u200d",
-});
-
-function regexIdentifierCharacters(ranges) {
-  return String.raw`[${characterClass(ranges)}&&[\u{0}-\u{ffff}]]`;
+function identifiers({ ID_Start, ID_Continue }) {
+  return {
+    start: withCharacters(ID_Start, { add: "$_" }),
+    continuation: withCharacters(ID_Continue, { add: "$" }),
+  };
 }
 
-export const regexIdentifierStart = regexIdentifierCharacters(
-  data.properties.ID_Start,
-);
-export const regexIdentifierContinue = regexIdentifierCharacters(
-  data.properties.ID_Continue,
-);
+export const typescript = identifiers(data.languages.typescript.properties);
+export const regexp = identifiers(data.languages.js_regex.properties);

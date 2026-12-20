@@ -78,7 +78,7 @@ test("the CLI selects TypeScript for .ts and highlights type, value and contextu
     [" "],
     ["}", "punctuation.bracket"],
     ["\n"],
-    ["async", "keyword.modifier"],
+    ["async", "keyword.coroutine"],
     [" "],
     ["function", "keyword.function"],
     ["*", "operator"],
@@ -86,7 +86,7 @@ test("the CLI selects TypeScript for .ts and highlights type, value and contextu
     ["items", "function"],
     ["(){}", "punctuation.bracket"],
     ["\n"],
-    ["class", "keyword"],
+    ["class", "keyword.type"],
     [" "],
     ["C", "type.definition"],
     ["{", "punctuation.bracket"],
@@ -235,6 +235,38 @@ test("the CLI selects TypeScript for .ts and highlights type, value and contextu
   );
 });
 
+test("Quoted and unquoted signatures and enum members preserve escapes and computed names", () => {
+  const source = [
+    'interface I { key: T; "x": T; "run"(): T; [key]: T }',
+    'enum Color { Red, "Blue", "Light\\nBlue" }',
+  ].join("\n");
+  const root = createParser().parse(source).rootNode;
+  assert.equal(root.hasError, false);
+  const query = new Parser.Query(language, language.HIGHLIGHTS_QUERY);
+  const roles = new Map();
+  for (const { name, node } of query.captures(root)) {
+    if (
+      ["key", "x", "run", "Red", "Blue", "Light", "\\n"].includes(node.text)
+    ) {
+      roles.set(node.startIndex, [node.text, name]);
+    }
+  }
+  assert.deepEqual(
+    [...roles.values()],
+    [
+      ["key", "variable.member"],
+      ["x", "variable.member"],
+      ["run", "function.method"],
+      ["key", "variable"],
+      ["Red", "constant"],
+      ["Blue", "constant"],
+      ["Light", "constant"],
+      ["\\n", "string.escape"],
+      ["Blue", "constant"],
+    ],
+  );
+});
+
 test("import phases and module attributes have distinct roles from names and with statements", () => {
   const parser = createParser();
   const query = new Parser.Query(language, language.HIGHLIGHTS_QUERY);
@@ -243,12 +275,12 @@ import.source(source);
 import.source;
 import.foo;
 new.foo;
-declare module "*" with { type: "css" } {}
+declare module "*" with { type: "css", "kind": "test" } {}
 with (obj) {}`).rootNode;
   assert.equal(root.hasError, false);
   const roles = new Map();
   for (const { name, node } of query.captures(root)) {
-    if (["source", "with", "type", "foo"].includes(node.text)) {
+    if (["source", "with", "type", "kind", "foo"].includes(node.text)) {
       roles.set(node.startIndex, [node.text, name]);
     }
   }
@@ -264,6 +296,7 @@ with (obj) {}`).rootNode;
       ["foo", "variable.member"],
       ["with", "keyword.import"],
       ["type", "property"],
+      ["kind", "property"],
       ["with", "keyword"],
     ],
   );

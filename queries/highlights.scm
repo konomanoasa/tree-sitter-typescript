@@ -112,7 +112,6 @@
   "const"
   "let"
   "var"
-  "class"
   "extends"
   "debugger"
   "break"
@@ -137,13 +136,14 @@
 "import" @keyword.import
 
 [
-  "async"
   "static"
   "get"
   "set"
 ] @keyword.modifier
 
 "function" @keyword.function
+
+"class" @keyword.type
 
 [
   "return"
@@ -157,7 +157,10 @@
   "throw"
 ] @keyword.exception
 
-"await" @keyword.coroutine
+[
+  "async"
+  "await"
+] @keyword.coroutine
 
 [
   "in"
@@ -170,9 +173,6 @@
 
 (for_in_statement
   "in" @keyword.repeat)
-
-(for_of_statement
-  "await" @keyword.repeat)
 
 (meta_property
   [
@@ -490,6 +490,8 @@
       (identifier
         (identifier_text) @function.method)
     ]
+    (string
+      (string_content) @function.method)
     [
       (private_identifier
         !part) @function.method
@@ -804,26 +806,52 @@
 [
   (property_signature
     name: [
-      (identifier
-        !part) @property
-      (identifier
-        (identifier_text) @property)
+      [
+        (identifier
+          !part) @variable.member
+        (identifier
+          (identifier_text) @variable.member)
+      ]
+      (string
+        (string_content) @variable.member)
     ])
   (enum_member
     name: [
-      (identifier
-        !part) @property
-      (identifier
-        (identifier_text) @property)
+      [
+        (identifier
+          !part) @constant
+        (identifier
+          (identifier_text) @constant)
+      ]
+      (string
+        (string_content) @constant)
     ])
   (method_signature
     name: [
-      (identifier
-        !part) @function.method
-      (identifier
-        (identifier_text) @function.method)
+      [
+        (identifier
+          !part) @function.method
+        (identifier
+          (identifier_text) @function.method)
+      ]
+      (string
+        (string_content) @function.method)
     ])
 ]
+
+(namespace_declaration
+  attributes: (object_type
+    (property_signature
+      name: [
+        [
+          (identifier
+            !part) @property
+          (identifier
+            (identifier_text) @property)
+        ]
+        (string
+          (string_content) @property)
+      ])))
 
 [
   "type"

@@ -1,9 +1,4 @@
-import {
-  identifierContinue,
-  identifierStart,
-  regexIdentifierContinue,
-  regexIdentifierStart,
-} from "./unicode/characters.js";
+import { regexp, typescript } from "./unicode/characters.js";
 import { characterClass } from "./unicode/ranges.js";
 
 const reservedWords = [
@@ -119,9 +114,15 @@ function boundedWord($, token) {
 }
 
 const word = new RegExp(
-  `${characterClass(identifierStart)}${characterClass(identifierContinue)}*`,
+  `${characterClass(typescript.start)}${characterClass(typescript.continuation)}*`,
   "u",
 );
+
+function regexpIdentifierCharacters(ranges) {
+  return new RustRegex(
+    String.raw`[${characterClass(ranges)}&&[\u{0}-\u{ffff}]]`,
+  );
+}
 
 function digitRules(name, base = name) {
   const first = `_${name}_run`;
@@ -339,7 +340,10 @@ function classRangesRules(unicode) {
     class_atom: ($) => choice("-", $.class_atom_no_dash),
     class_atom_no_dash: ($) =>
       choice(
-        alias(new RustRegex(String.raw`[^\\\]-]`), $.public_source_character),
+        alias(
+          new RustRegex(String.raw`[^\r\n\u2028\u2029\\\]-]`),
+          $.public_source_character,
+        ),
         alias($._rx_nul, $.public_source_character),
         alias($._rx_supplementary, $.public_source_character),
         $.class_escape,
@@ -603,12 +607,11 @@ function definitions(mode) {
         choice($._identifier_start, $._rx_supplementary),
         optional($._identifier_part_text),
       ),
-    _identifier_start: () =>
-      token(choice(new RustRegex(regexIdentifierStart), "$", "_")),
+    _identifier_start: () => regexpIdentifierCharacters(regexp.start),
     _identifier_part_text: ($) =>
       repeat1(
         choice(
-          token(repeat1(choice(new RustRegex(regexIdentifierContinue), "$"))),
+          token(repeat1(regexpIdentifierCharacters(regexp.continuation))),
           $._rx_supplementary,
         ),
       ),
@@ -877,6 +880,9 @@ function operator($, name) {
   return name;
 }
 
+// tsc does not read '[' after a decorator expression as an element access.
+const decoratorContexts = new WeakSet();
+
 function access($, object, optionalChain) {
   return seq(
     field("object", object),
@@ -885,7 +891,10 @@ function access($, object, optionalChain) {
           alias($._optional_chain_operator, "?."),
           choice($._property_identifier, $._computed_access),
         )
-      : choice(seq(".", $._property_identifier), $._computed_access),
+      : choice(
+          seq(".", $._property_identifier),
+          ...(decoratorContexts.has($) ? [] : [$._computed_access]),
+        ),
   );
 }
 
@@ -923,10 +932,19 @@ function binaryExpression($, allowIn) {
   const levels = binaryOperators.map((names, index) => {
     const ops = names
       .filter((name) => allowIn || name !== "in")
-      .map((name) => operator($, name));
+      .map((name) => {
+        const token = field("operator", operator($, name));
+        return name === "in" || name === "instanceof"
+          ? boundedWord($, token)
+          : token;
+      });
     return prec.left(
       index + 6,
-      infix($._binary, ops.length === 1 ? ops[0] : choice(...ops), $._binary),
+      seq(
+        field("left", $._binary),
+        ops.length === 1 ? ops[0] : choice(...ops),
+        field("right", $._binary),
+      ),
     );
   });
   return choice(...levels);
@@ -1302,12 +1320,14 @@ const expressions = {
     seq("(", $._paren_boundary, optional(commaList($._argument))),
   _argument: ($) => choice($._expr, $.spread_element),
   spread_element: ($) => seq("...", field("argument", $._expr)),
-  _super_constructor: ($) =>
+  _super_constructor: ($, nodes = $) =>
     choice(
-      alias($._super_non_null, $.non_null_expression),
-      alias($._super_tag, $.tagged_template),
-      alias($._super_member, $.member_expression),
+      alias($._super_non_null, nodes.non_null_expression),
+      alias($._super_tag, nodes.tagged_template),
+      alias($._super_member, nodes.member_expression),
     ),
+  // Reducing a super target keeps a following '<' open to comparison.
+  _super_target: ($) => choice($.super, $._super_constructor),
   _super_non_null: ($) => nonNull($, choice($.super, $._super_constructor)),
   _super_tag: ($) => tag($, choice($.super, $._super_constructor)),
   _super_member: ($) => access($, $._super_constructor, false),
@@ -1316,7 +1336,7 @@ const expressions = {
   _new_without_arguments: ($) =>
     prec.right(
       choice(
-        seq("new", constructorTarget($, $._new)),
+        seq("new", field("constructor", choice($._new, $._super_target))),
         prec.dynamic(
           2,
           seq(
@@ -1436,6 +1456,10 @@ function noInName(name) {
   return `_no_in_${name.replace(/^_/, "")}`;
 }
 
+function decoratorName(name) {
+  return `_decorator_${name.replace(/^_/, "")}`;
+}
+
 function expressionConflicts($) {
   const groups = [
     ["assignment_expression", "_assignment_target"],
@@ -1466,6 +1490,24 @@ function expressionConflicts($) {
     names.map((name) => $[name]),
     names.map((name) => $[noInName(name)]),
   ]);
+}
+
+// Copy rules into a context: references among the copied rules stay in it.
+function contextRules(rename, names, build) {
+  const variants = {};
+  for (const name of names) {
+    variants[rename(name)] = ($) => {
+      const context = new Proxy($, {
+        get(target, key) {
+          if (typeof key !== "string" || !names.has(key)) return target[key];
+          const symbol = target[rename(key)];
+          return key.startsWith("_") ? symbol : alias(symbol, target[key]);
+        },
+      });
+      return build(name, context, $);
+    };
+  }
+  return variants;
 }
 
 function forInitializerRules(rules) {
@@ -1536,23 +1578,49 @@ function forInitializerRules(rules) {
     "_using_declarator",
     "_initializer",
   ]);
-  const variants = {};
-  for (const name of names) {
-    variants[noInName(name)] = ($) => {
-      const context = new Proxy($, {
-        get(target, key) {
-          if (typeof key !== "string" || !names.has(key)) return target[key];
-          const symbol = target[noInName(key)];
-          return key.startsWith("_") ? symbol : alias(symbol, target[key]);
-        },
-      });
-      if (name === "binary_expression") return binaryExpression(context, false);
-      if (name === "conditional_expression")
-        return conditional(context, $._expr);
-      return rules[name](context, $);
-    };
-  }
-  return variants;
+  return contextRules(noInName, names, (name, context, $) => {
+    if (name === "binary_expression") return binaryExpression(context, false);
+    if (name === "conditional_expression") return conditional(context, $._expr);
+    return rules[name](context, $);
+  });
+}
+
+// tsc reads a decorator as a left-hand-side expression in decorator context.
+function decoratorRules(rules) {
+  const names = new Set([
+    "_left_hand_side",
+    "_new",
+    "_new_without_arguments",
+    "new_expression",
+    "_member",
+    "_callable",
+    "_call",
+    "_call_member",
+    "_optional_chain",
+    "_optional_member",
+    "_optional_call",
+    "_chain_member",
+    "_chain_call",
+    "_chain_non_null",
+    "member_expression",
+    "call_expression",
+    "_call_tag",
+    "tagged_template",
+    "_call_non_null",
+    "non_null_expression",
+    "_call_instantiation",
+    "instantiation_expression",
+    "_super_access",
+    "_super_target",
+    "_super_constructor",
+    "_super_non_null",
+    "_super_tag",
+    "_super_member",
+  ]);
+  return contextRules(decoratorName, names, (name, context, $) => {
+    decoratorContexts.add(context);
+    return rules[name](context, $);
+  });
 }
 
 function func($, mode, declaration) {
@@ -1565,7 +1633,7 @@ function func($, mode, declaration) {
           alias($._async_modifier, "async"),
         ]
       : []),
-    "function",
+    boundedWord($, "function"),
     ...(mode.includes("generator") ? ["*"] : []),
     declaration ? name : optional(name),
     signature($, mode),
@@ -1624,6 +1692,14 @@ function parameterTail($, element) {
   );
 }
 
+function typePredicate($, parameter) {
+  return seq(
+    field("parameter", parameter),
+    alias($._same_line_is, "is"),
+    field("type", $._type),
+  );
+}
+
 function optionalOperand($, keyword, name, operand) {
   return seq(
     keyword,
@@ -1641,7 +1717,7 @@ function classDeclaration($, tail) {
     $,
     repeat($.decorator),
     optional("abstract"),
-    "class",
+    boundedWord($, "class"),
     optional(field("name", $._class_name)),
     tail,
   );
@@ -1770,13 +1846,13 @@ const statements = {
       $,
       choice(
         seq(
-          choice("namespace", "module"),
+          boundedWord($, choice("namespace", "module")),
           $._contextual_name_start,
           field("name", $._namespace_name),
           field("body", $.namespace_body),
         ),
         seq(
-          "module",
+          boundedWord($, "module"),
           $._contextual_name_start,
           field("name", $.string),
           optional(seq("with", field("attributes", $.object_type))),
@@ -1796,7 +1872,7 @@ const statements = {
   interface_declaration: ($) =>
     declaration(
       $,
-      "interface",
+      boundedWord($, "interface"),
       field("name", $._declaration_type_name),
       $._interface_tail,
     ),
@@ -1817,8 +1893,8 @@ const statements = {
   enum_declaration: ($) =>
     declaration(
       $,
-      optional("const"),
-      "enum",
+      optional(boundedWord($, "const")),
+      boundedWord($, "enum"),
       $._contextual_name_start,
       field("name", $._binding_identifier),
       "{",
@@ -1827,28 +1903,7 @@ const statements = {
     ),
   enum_member: ($) =>
     seq(field("name", $._property_name), optional($._initializer)),
-  decorator: ($) =>
-    seq(
-      "@",
-      field(
-        "expression",
-        choice(
-          $._identifier,
-          $._literal_expression,
-          $._private_name,
-          $.this,
-          $.new_expression,
-          alias($._new_without_arguments, $.new_expression),
-          $._access_target,
-          alias($._optional_member, $.member_expression),
-          alias($._chain_member, $.member_expression),
-          $.call_expression,
-          alias($._optional_call, $.call_expression),
-          alias($._chain_call, $.call_expression),
-          $.parenthesized_expression,
-        ),
-      ),
-    ),
+  decorator: ($) => seq("@", field("expression", $._decorator_left_hand_side)),
   decorated_parameter: ($) =>
     seq(
       repeat1($.decorator),
@@ -1885,12 +1940,13 @@ const statements = {
   labelled_statement: ($) =>
     seq(
       $._expression_start,
-      field("label", $._identifier),
+      field("label", $._value_identifier),
       ":",
       field("body", $._statement),
     ),
   variable_statement: ($) => declaration($, $._var_declarators, $._semicolon),
-  _var_declarators: ($) => seq("var", declarators($, $.variable_declarator)),
+  _var_declarators: ($) =>
+    seq(boundedWord($, "var"), declarators($, $.variable_declarator)),
   lexical_declaration: ($) =>
     declaration($, lexicalDeclarators($, false), $._semicolon),
   variable_declarator: ($) => declarator($, $._binding),
@@ -1979,7 +2035,7 @@ const statements = {
   class_expression: ($) =>
     seq(
       repeat($.decorator),
-      "class",
+      boundedWord($, "class"),
       optional(field("name", $._class_name)),
       $._class_tail,
     ),
@@ -2002,7 +2058,7 @@ const statements = {
     ),
   _implements_clause: ($) =>
     seq(
-      "implements",
+      boundedWord($, "implements"),
       optional(commaList(field("implements", $._heritage_type))),
     ),
   _exported_class_body: ($) => seq("{", $._class_body_tail),
@@ -2115,9 +2171,10 @@ const statements = {
       field("argument", $._expression),
       $._semicolon,
     ),
-  break_statement: ($) => optionalOperand($, "break", "label", $._identifier),
+  break_statement: ($) =>
+    optionalOperand($, "break", "label", $._value_identifier),
   continue_statement: ($) =>
-    optionalOperand($, "continue", "label", $._identifier),
+    optionalOperand($, "continue", "label", $._value_identifier),
   debugger_statement: ($) => seq("debugger", $._semicolon),
   if_statement: ($) =>
     prec.right(
@@ -2190,7 +2247,12 @@ const statements = {
       "}",
     ),
   switch_case: ($) =>
-    seq("case", field("value", $._expression), ":", repeat($._statement)),
+    seq(
+      boundedWord($, "case"),
+      field("value", $._expression),
+      ":",
+      repeat($._statement),
+    ),
   switch_default: ($) => seq("default", ":", repeat($._statement)),
   try_statement: ($) =>
     seq(
@@ -2234,7 +2296,10 @@ function lexicalDeclarators($, forInitializer) {
     ? $._no_in_using_declarator
     : $._using_declarator;
   return choice(
-    seq(field(kind, choice("let", "const")), declarators($, variable)),
+    seq(
+      boundedWord($, field(kind, choice("let", "const"))),
+      declarators($, variable),
+    ),
     seq(
       $._using_declaration_start,
       field(kind, choice("using", seq("await", "using"))),
@@ -2256,7 +2321,7 @@ function iteration($, operator) {
   const of = operator === "of";
   const keyword = choice("let", "const", "var");
   const declarations = choice(
-    seq(keyword, $._binding),
+    seq(boundedWord($, keyword), $._binding),
     seq(
       $._using_declaration_start,
       choice("using", seq("await", "using")),
@@ -2284,9 +2349,13 @@ function iteration($, operator) {
     ...(of ? [optional("await")] : []),
     "(",
     choice(
-      seq(left, operator, field("right", of ? $._expr : $._expression)),
       seq(
-        field("left", keyword),
+        left,
+        boundedWord($, operator),
+        field("right", of ? $._expr : $._expression),
+      ),
+      seq(
+        boundedWord($, field("left", keyword)),
         operator,
         field("right", of ? $._value_identifier : $._expression),
       ),
@@ -2669,19 +2738,19 @@ const types = {
         field(
           "return_type",
           choice(
-            $._type,
+            $._return_type,
             alias($._missing_signature_result, $.type_identifier),
           ),
         ),
       ),
     ),
-  _return_type: ($) => choice($._type, $.type_predicate),
+  _return_type: ($) =>
+    choice($._type, alias($._signature_predicate, $.type_predicate)),
   type_predicate: ($) =>
-    seq(
-      field("parameter", $._identifier),
-      alias($._same_line_is, "is"),
-      field("type", $._type),
-    ),
+    typePredicate($, choice($._identifier, $._await_value_reference)),
+  // Function types are read outside the enclosing await and yield context.
+  _signature_predicate: ($) =>
+    typePredicate($, choice($._binding_identifier, $._await_value_reference)),
   _this_predicate: ($) =>
     prec.right(
       seq(
@@ -2696,7 +2765,7 @@ const types = {
         $._asserts_start,
         "asserts",
         field("parameter", choice($._binding_identifier, $.this)),
-        optional(seq("is", field("type", $._type))),
+        optional(seq(boundedWord($, "is"), field("type", $._type))),
       ),
     ),
   _return_annotation: ($) =>
@@ -2820,9 +2889,9 @@ const types = {
     seq(
       $._open_bracket,
       field("name", $._type_name),
-      "in",
+      boundedWord($, "in"),
       field("source", $._type),
-      optional(seq("as", field("alias", $._type))),
+      optional(seq(boundedWord($, "as"), field("alias", $._type))),
       "]",
     ),
   generic_type: ($) => genericType($, $._qualified_name),
@@ -2907,7 +2976,7 @@ const types = {
   type_alias_declaration: ($) =>
     declaration(
       $,
-      "type",
+      boundedWord($, "type"),
       field("name", $._declaration_type_name),
       optional(field("type_parameters", $.type_parameters)),
       "=",
@@ -2938,7 +3007,7 @@ const modules = {
   import_declaration: ($) =>
     declaration(
       $,
-      "import",
+      boundedWord($, "import"),
       choice(
         seq($._import_expression_start, field("source", $._expr)),
         seq(
@@ -2968,7 +3037,7 @@ const modules = {
   import_alias_declaration: ($) =>
     declaration(
       $,
-      "import",
+      boundedWord($, "import"),
       optional($._type_only_modifier),
       field("name", $._binding_identifier),
       "=",
@@ -2989,7 +3058,7 @@ const modules = {
       ),
     ),
   namespace_import: ($) =>
-    seq("*", "as", field("alias", $._binding_identifier)),
+    seq("*", boundedWord($, "as"), field("alias", $._binding_identifier)),
   named_imports: ($) => seq("{", optional(commaList($.import_specifier)), "}"),
   import_specifier: ($) =>
     seq(
@@ -2998,7 +3067,7 @@ const modules = {
         field("name", $._binding_identifier),
         seq(
           field("name", $._export_name),
-          "as",
+          boundedWord($, "as"),
           field("alias", $._binding_identifier),
         ),
       ),
@@ -3026,12 +3095,12 @@ const modules = {
         seq("=", field("value", $._expr), $._semicolon),
         seq(
           "as",
-          "namespace",
+          boundedWord($, "namespace"),
           field("name", $._binding_identifier),
           $._semicolon,
         ),
         seq(
-          "default",
+          boundedWord($, "default"),
           choice(
             seq(
               $._default_declaration_start,
@@ -3058,13 +3127,13 @@ const modules = {
           ),
         ),
         seq(
-          optional("type"),
+          optional(boundedWord($, "type")),
           field("clause", $.named_exports),
           optional($._from_clause),
           $._semicolon,
         ),
         seq(
-          optional("type"),
+          optional(boundedWord($, "type")),
           field("clause", $.namespace_export),
           $._from_clause,
           $._semicolon,
@@ -3078,13 +3147,16 @@ const modules = {
       optional(field("attributes", $.import_attributes)),
     ),
   namespace_export: ($) =>
-    seq("*", optional(seq("as", field("alias", $._export_name)))),
+    seq(
+      "*",
+      optional(seq(boundedWord($, "as"), field("alias", $._export_name))),
+    ),
   named_exports: ($) => seq("{", optional(commaList($.export_specifier)), "}"),
   export_specifier: ($) =>
     seq(
       optional($._type_only_modifier),
       field("name", $._export_name),
-      optional(seq("as", field("alias", $._export_name))),
+      optional(seq(boundedWord($, "as"), field("alias", $._export_name))),
     ),
 };
 
@@ -3111,7 +3183,13 @@ export default grammar({
     ...regexpConflicts($),
     ...expressionConflicts($),
     [$.type_operator, $._identifier_word],
-    [$._new, $.member_expression],
+    [$._super_target, $._super_tag, $.new_expression, $._new_without_arguments],
+    [
+      $._super_target,
+      $._super_tag,
+      $._no_in_new_expression,
+      $._no_in_new_without_arguments,
+    ],
     [$.class_static_block, $.class_field, $.method_definition, $.static_method],
     [
       $._class_index_signature,
@@ -3120,11 +3198,9 @@ export default grammar({
       $.method_definition,
       $.static_method,
     ],
-    [$.decorator, $._member],
     [$.class_body, $._class_start],
     [$.static_method, $._async_static_method_body],
     [$.static_method, $._static_method_body],
-    [$._identifier, $._value_identifier],
     [
       $._identifier_word,
       $.async_function_expression,
@@ -3151,9 +3227,12 @@ export default grammar({
     [$._non_conditional_type, $.union_type],
     [$.infer_type],
     [$.type_operator, $._readonly_modifier],
-    [$.decorator, $._primary_expression],
-    [$.decorator, $._call],
-    [$.decorator, $._optional_chain],
+    [$._decorator_left_hand_side, $._decorator_call_member],
+    [$._decorator_left_hand_side, $._decorator_chain_member],
+    [$._decorator_new, $._decorator_member_expression],
+    [$._decorator_instantiation_expression, $._decorator_new_without_arguments],
+    [$._decorator_super_access, $._decorator_super_target],
+    [$._decorator_super_member, $._decorator_super_target],
     [$.construct_signature, $._identifier_name],
     [$._reference_name, $._identifier],
     [$._reference_name, $._binding_identifier],
@@ -3328,7 +3407,10 @@ export default grammar({
         ),
       ),
     _extends_keyword: ($) =>
-      choice("extends", alias($._conditional_extends, "extends")),
+      choice(
+        boundedWord($, "extends"),
+        alias($._conditional_extends, "extends"),
+      ),
     _angle: ($) => choice($._less_than, $._double_angle_start),
     _open_angle: ($) => alias($._angle, "<"),
     _single_open_angle: ($) =>
@@ -3429,6 +3511,7 @@ export default grammar({
       ...functionBodies,
       ...statements,
     }),
+    ...decoratorRules(expressions),
     ...modules,
     ...lexical,
     ...regexpRules,

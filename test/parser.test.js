@@ -472,6 +472,61 @@ test("generic arrow heads distinguish a leading variance modifier from later mod
     assert.equal(parser.parse(source).rootNode.hasError, hasError, source);
 });
 
+test("TypeScript names use Unicode 15.1 in source and in identifier escapes", () => {
+  const parser = createParser();
+  function checkIdentifier(point, start, continuation) {
+    const hex = point.toString(16);
+    for (const spelling of [String.fromCodePoint(point), `\\u{${hex}}`]) {
+      for (const [name, accepted] of [
+        [spelling, start],
+        [`a${spelling}`, continuation],
+      ]) {
+        for (const source of [
+          `let ${name} = 1;`,
+          `class C { #${name}; }`,
+          `type ${name} = number;`,
+        ]) {
+          assert.equal(
+            parser.parse(source).rootNode.hasError,
+            !accepted,
+            source,
+          );
+        }
+      }
+    }
+  }
+
+  for (const point of [0x2ebf0, 0x2ee5d]) checkIdentifier(point, true, true);
+  for (const point of [0x200c, 0x200d, 0x30fb])
+    checkIdentifier(point, false, true);
+  for (const point of [0x2ee5e, 0x1c89, 0x105c0, 0x0558, 0x05c8])
+    checkIdentifier(point, false, false);
+});
+
+test("an unclosed character class cannot consume a line terminator", () => {
+  const parser = createParser();
+  for (const end of ["\n", "\r", "\u2028", "\u2029"]) {
+    const source = `/[a/[b${end}]/;`;
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+  }
+});
+
+test("regular expression group names use Unicode 18 in every flag mode", () => {
+  const parser = createParser();
+  for (const flags of ["", "u", "v"]) {
+    const name = "\u0558\u05c8";
+    const source = `/(?<${name}>x)/${flags};`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.equal(
+      root.descendantsOfType("regex_identifier_text")[0]?.text,
+      name,
+    );
+    const invalid = `/(?<\u05c8>x)/${flags};`;
+    assert.equal(parser.parse(invalid).rootNode.hasError, true, invalid);
+  }
+});
+
 test("regular expression flags preserve the pattern body, supplementary identifier and lazy modifier", () => {
   const parser = createParser();
   for (const flags of ["", "u", "v"]) {
@@ -560,11 +615,18 @@ test("incomplete syntax and reserved names in restricted positions still produce
     "class C { static public {} }",
     "class C implements default {}",
     "@default class C {}",
+    "@x[y] class C {}",
+    "class C { @x.y[z] m() {} }",
+    "class C { m(@new x[y] p) {} }",
     "import x = false;",
     "import x = ns.default;",
     "function f(): await is T {}",
     "function* g() { function f(): yield is T {} }",
+    "interface I { m(): await is T; }",
+    "type D = (readonly: unknown) => readonly\n is T;",
     "async function f() { ({await} = x); }",
+    "l: for (;;) break await;",
+    "function* g() { l: for (;;) continue yield; }",
     "type R = F<#x>;",
     "type R = A\n?;",
     "a?.;",
@@ -572,4 +634,23 @@ test("incomplete syntax and reserved names in restricted positions still produce
     "import.;",
   ])
     assert.equal(parser.parse(source).rootNode.hasError, true, source);
+});
+
+test("a keyword followed directly by an identifier escape is part of one name", () => {
+  const parser = createParser();
+  for (const source of [
+    String.raw`export const\u0078 = 1;`,
+    String.raw`value instanceof\u{54};`,
+    String.raw`for (x of\u0079);`,
+    String.raw`class C extends\u0042 {}`,
+    String.raw`@d class\u0045 {}`,
+    String.raw`switch (x) { case\u0079: }`,
+    String.raw`export { a as\u0062 };`,
+    String.raw`type M = { [K in\u0054]: U };`,
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+  const root = parser.parse(String.raw`const\u0078 = 1;`).rootNode;
+  assert.equal(root.hasError, false);
+  const name = root.descendantsOfType("identifier")[0];
+  assert.deepEqual([name.startIndex, name.endIndex], [0, 11]);
 });
