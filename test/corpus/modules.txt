@@ -78,6 +78,35 @@ export = io;
     value: (identifier)))
 
 ==================
+Module specifiers retain expressions after from and in an external module reference
+==================
+import {} from import<T>;
+export * from import<T>(s);
+import x = require(x, y);
+
+---
+
+(source_file
+  (import_declaration
+    clause: (import_clause
+      (named_imports))
+    source: (instantiation_expression
+      type_arguments: (type_arguments
+        (type_identifier))))
+  (export_declaration
+    clause: (namespace_export)
+    source: (import_call
+      type_arguments: (type_arguments
+        (type_identifier))
+      source: (identifier)))
+  (import_alias_declaration
+    name: (identifier)
+    value: (external_module_reference
+      source: (sequence_expression
+        (identifier)
+        (identifier)))))
+
+==================
 A contextual type name can have an import alias
 ==================
 import { type as label } from "m";
@@ -217,14 +246,20 @@ import source M = require("m");
 
 
 ==================
-A deferred static import requires a namespace
-:error
+A deferred import retains named bindings before the namespace check
 ==================
 import defer {value} from "m";
 
 ---
 
-
+(source_file
+  (import_declaration
+    clause: (import_clause
+      (named_imports
+        (import_specifier
+          name: (identifier))))
+    source: (string
+      (string_content))))
 
 ==================
 An import alias requires an identifier after the dot

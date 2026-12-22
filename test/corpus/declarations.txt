@@ -74,6 +74,70 @@ declare namespace API { export enum Mode { Auto = 0 } }
                 (decimal_digits)))))))))
 
 ==================
+A declaration directly owns its leading decorators
+==================
+@x enum E {}
+@x let y;
+@x public class D {}
+@x default class C {}
+
+---
+
+(source_file
+  (enum_declaration
+    (decorator
+      expression: (identifier))
+    name: (identifier))
+  (lexical_declaration
+    (decorator
+      expression: (identifier))
+    (variable_declarator
+      name: (identifier)))
+  (class_declaration
+    (decorator
+      expression: (identifier))
+    name: (identifier)
+    body: (class_body))
+  (class_declaration
+    (decorator
+      expression: (identifier))
+    name: (identifier)
+    body: (class_body)))
+
+==================
+Export and declare delimit decorator ownership across declarations
+==================
+@a export default @b class D {}
+@a declare const x: T;
+declare @b enum E {}
+
+---
+
+(source_file
+  (export_declaration
+    (decorator
+      expression: (identifier))
+    declaration: (class_declaration
+      (decorator
+        expression: (identifier))
+      name: (identifier)
+      body: (class_body)))
+  (ambient_declaration
+    (decorator
+      expression: (identifier))
+    declaration: (lexical_declaration
+      (variable_declarator
+        name: (identifier)
+        type: (type_annotation
+          (type_identifier)))))
+  (expression_statement
+    expression: (identifier))
+  (enum_declaration
+    (decorator
+      expression: (identifier))
+    name: (identifier)))
+
+==================
 A decorator can belong to a class expression in an initializer
 ==================
 const Model = @sealed class {};
@@ -144,6 +208,42 @@ class D {
           (identifier))
         value: (number
           (decimal_digits))))))
+
+==================
+A decorator's type arguments end before export or a rest parameter
+==================
+@x<T> export class A {}
+class B {
+  m(@y<U> ...p) {}
+}
+
+---
+
+(source_file
+  (export_declaration
+    (decorator
+      expression: (instantiation_expression
+        expression: (identifier)
+        type_arguments: (type_arguments
+          (type_identifier))))
+    declaration: (class_declaration
+      name: (identifier)
+      body: (class_body)))
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (method_definition
+        name: (identifier)
+        parameters: (formal_parameters
+          (decorated_parameter
+            (decorator
+              expression: (instantiation_expression
+                expression: (identifier)
+                type_arguments: (type_arguments
+                  (type_identifier))))
+            (rest_pattern
+              argument: (identifier))))
+        body: (statement_block)))))
 
 ==================
 A class extends a generic member of a call result
@@ -957,6 +1057,44 @@ x = async let => 1;
         parameters: (identifier)
         body: (number
           (decimal_digits))))))
+
+==================
+Consecutive modifiers stay with their declaration across a line break after static
+==================
+public static class C {}
+static
+readonly interface I {}
+declare public static class D {}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body))
+  (interface_declaration
+    name: (type_identifier)
+    body: (object_type))
+  (ambient_declaration
+    declaration: (class_declaration
+      name: (identifier)
+      body: (class_body))))
+
+==================
+A parameter modifier can precede a parameter named satisfies
+==================
+(static satisfies) => 1;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (arrow_function
+      parameters: (formal_parameters
+        (parameter_property
+          name: (identifier)))
+      body: (number
+        (decimal_digits)))))
 
 ==================
 Static belongs to the following interface, type alias or ambient declaration across a line break

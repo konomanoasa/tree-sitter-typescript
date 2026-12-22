@@ -46,12 +46,12 @@ test("npm metadata matches the grammar, lockfile and license", {
     ),
   );
   assert.deepEqual(configuration.bindings, {
-    c: false,
-    go: false,
+    c: true,
+    go: true,
     node: true,
     python: true,
     rust: true,
-    swift: false,
+    swift: true,
   });
 });
 
@@ -250,6 +250,7 @@ test("npm archives reproduce all generated files for every grammar", () => {
   const directory = scratch.path;
   const source = unpackNpmArchive(directory);
   assertLicenses(source);
+  assert.ok(existsSync(join(source, "scripts/generate-unicode.js")));
 
   const modules = join(directory, "node_modules");
   mkdirSync(modules);

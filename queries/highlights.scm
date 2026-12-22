@@ -123,7 +123,6 @@
   "else"
   "switch"
   "case"
-  "default"
 ] @keyword.conditional
 
 [
@@ -139,7 +138,13 @@
   "static"
   "get"
   "set"
+  "default"
+  "in"
+  "out"
 ] @keyword.modifier
+
+(switch_default
+  "default" @keyword.conditional)
 
 "function" @keyword.function
 
@@ -163,13 +168,19 @@
 ] @keyword.coroutine
 
 [
-  "in"
   "instanceof"
   "typeof"
   "delete"
   "void"
   "new"
 ] @keyword.operator
+
+[
+  (binary_expression
+    "in" @keyword.operator)
+  (mapped_type
+    "in" @keyword.operator)
+]
 
 (for_in_statement
   "in" @keyword.repeat)

@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
+import { createTreeSitter } from "../scripts/tree-sitter.js";
 import { createParser } from "./support/parser.js";
 
 test("escaped words retain their original ranges and grammatical roles", () => {
@@ -303,6 +306,62 @@ test("comment delimiters do not combine nested generic closers", () => {
   }
   visit(root);
   assert.deepEqual(ends, [">", ">"]);
+});
+
+test("invalid UTF-8 triggers recovery where U+FFFD, NUL and isolated surrogates are source characters", () => {
+  using runner = createTreeSitter();
+  const input = join(runner.directory, "source.ts");
+  const parser = createParser();
+  const scope = "source.ts";
+  for (const [before, after] of [
+    ["#!a", "b\nx;"],
+    ["//", ""],
+    ["/*a", "b*/"],
+    ["'a", "b';"],
+    ['"\\', '";'],
+    ["`a", "b`;"],
+    ["tag`\\", "`;"],
+    ["/a", "b/;"],
+    ["/[", "]/u;"],
+    ["/[", "]/v;"],
+    ["/\\", "/;"],
+    ["type S = `a", "b`;"],
+  ]) {
+    writeFileSync(
+      input,
+      Buffer.concat([
+        Buffer.from(before),
+        Buffer.from([0xff]),
+        Buffer.from(after),
+      ]),
+    );
+    const result = runner.run([
+      "parse",
+      "--scope",
+      scope,
+      "--encoding",
+      "utf8",
+      input,
+    ]);
+    assert.ifError(result.error);
+    assert.equal(
+      result.status,
+      1,
+      `${scope} ${before}<ff>${after}\n${result.stdout}${result.stderr}`,
+    );
+    assert.match(result.stdout, /\b(?:ERROR|MISSING)\b/);
+    for (const c of ["\ufffd", "\0", "\ud800", "\udfff"]) {
+      const source = before + c + after;
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      assert.ok(
+        root.descendantForIndex(before.length).text.includes(c),
+        source,
+      );
+    }
+  }
+  for (const source of ["a\ud800b;", "a\udfffb;"])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
 });
 
 test("UTF-16 buffer boundaries preserve the source text of each leaf", () => {

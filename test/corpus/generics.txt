@@ -343,6 +343,79 @@ f<<T>(x: T) => T>(v);
         (identifier)))))
 
 ==================
+Left and right shifts retain their operands outside a generic call
+==================
+f << T >> x;
+(f << T) >> (x);
+f << T >>> (x);
+f << T < 1 >> (x);
+
+---
+
+(source_file
+  (expression_statement
+    expression: (binary_expression
+      left: (binary_expression
+        left: (identifier)
+        right: (identifier))
+      right: (identifier)))
+  (expression_statement
+    expression: (binary_expression
+      left: (parenthesized_expression
+        (binary_expression
+          left: (identifier)
+          right: (identifier)))
+      right: (parenthesized_expression
+        (identifier))))
+  (expression_statement
+    expression: (binary_expression
+      left: (binary_expression
+        left: (identifier)
+        right: (identifier))
+      right: (parenthesized_expression
+        (identifier))))
+  (expression_statement
+    expression: (binary_expression
+      left: (binary_expression
+        left: (identifier)
+        right: (identifier))
+      right: (binary_expression
+        left: (number
+          (decimal_digits))
+        right: (parenthesized_expression
+          (identifier))))))
+
+==================
+A generic function type missing its parameter list cannot become two shifts
+:error
+==================
+f<<T>>(x);
+
+---
+
+
+
+==================
+A generic function type with one untyped parameter still requires an arrow
+:error
+==================
+f<<T>(x)>(y);
+
+---
+
+
+
+==================
+A comparison chain cannot hide an incomplete function type inside a type argument
+:error
+==================
+a < b < f< <G<H<T>>>(x);
+
+---
+
+
+
+==================
 Adjacent angles shift before a comparison and separated angles allow an assertion
 ==================
 a<<b>c;
@@ -648,6 +721,104 @@ const identity = async<T>(x: T) => x;
             type: (type_annotation
               (type_identifier))))
         body: (identifier)))))
+
+==================
+Type operator words can be comparison operands or qualified names
+==================
+f < keyof > x;
+f<keyof.T>(x);
+f<ns.\u006beyof>(x);
+
+---
+
+(source_file
+  (expression_statement
+    expression: (binary_expression
+      left: (binary_expression
+        left: (identifier)
+        right: (identifier))
+      right: (identifier)))
+  (expression_statement
+    expression: (call_expression
+      function: (identifier)
+      type_arguments: (type_arguments
+        (nested_type_identifier
+          module: (type_identifier)
+          name: (type_identifier)))
+      arguments: (arguments
+        (identifier))))
+  (expression_statement
+    expression: (call_expression
+      function: (identifier)
+      type_arguments: (type_arguments
+        (nested_type_identifier
+          module: (type_identifier)
+          name: (type_identifier
+            part: (escape_sequence
+              value: (hex4_digits))
+            part: (identifier_text))))
+      arguments: (arguments
+        (identifier)))))
+
+==================
+A type argument ending in keyof requires an operand
+:error
+==================
+f<keyof>(x);
+
+---
+
+
+
+==================
+Empty parentheses cannot supply a type operator operand
+:error
+==================
+f<keyof()>(x);
+
+---
+
+
+
+==================
+An escaped type operator cannot turn a generic call into comparisons
+:error
+==================
+f<\u006beyof(T)>(x);
+
+---
+
+
+
+==================
+A nested type argument ending in readonly cannot become a shift
+:error
+==================
+f<F<readonly>>(x);
+
+---
+
+
+
+==================
+A comma cannot replace the operand of unique
+:error
+==================
+f<unique, T>(x);
+
+---
+
+
+
+==================
+An inferred type requires a name before a union
+:error
+==================
+f<infer | T>(x);
+
+---
+
+
 
 ==================
 An incomplete constructor type retains its error after the type arguments commit

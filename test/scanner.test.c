@@ -65,7 +65,9 @@ static TestInput input_for(const char *text) {
 static void looking_ahead_marks_only_the_opening_angle(void) {
   const bool valid[TOKEN_COUNT] = {
     [LESS_THAN] = true,
-    [COMMITTED_TYPE_ANGLE] = true
+    [DOUBLE_ANGLE_START] = true,
+    [COMMITTED_TYPE_ANGLE] = true,
+    [COMMITTED_DOUBLE_ANGLE] = true
   };
   static const struct {
     const char *text;
@@ -81,11 +83,23 @@ static void looking_ahead_marks_only_the_opening_angle(void) {
     {"<( /* gap */ (break))>(x)", LESS_THAN},
     {"<\\u0061ny>(x)", COMMITTED_TYPE_ANGLE},
     {"<\\u0061ny> x", LESS_THAN},
+    {"<keyof /* gap */>`tag`", COMMITTED_TYPE_ANGLE},
+    {"<keyof> + x", LESS_THAN},
+    {"<keyof || T>(x)", LESS_THAN},
+    {"<infer>(x)", COMMITTED_TYPE_ANGLE},
+    {"<\\u0069nfer[T]>(x)", LESS_THAN},
     {"<A<B>, C>/*\n*/x", COMMITTED_TYPE_ANGLE},
+    {"<A<B<C, D[K][]>>>(x)", COMMITTED_TYPE_ANGLE},
     {"<A, B, C, D>(x)", COMMITTED_TYPE_ANGLE},
     {"<A<B>, C> x", LESS_THAN},
     {"<A, B, C, D, E + F>\nx", LESS_THAN},
     {"<A<B", LESS_THAN},
+    {"<<T>> x", DOUBLE_ANGLE_START},
+    {"<<T>>/*\n*/x", COMMITTED_DOUBLE_ANGLE},
+    {"<<T>(x) + y>(z)", DOUBLE_ANGLE_START},
+    {"<<T>U>(z)", COMMITTED_DOUBLE_ANGLE},
+    {"<<T<U>>(z)", COMMITTED_DOUBLE_ANGLE},
+    {"<<T as const>>(z)", COMMITTED_DOUBLE_ANGLE},
     {"<new C.D>/*\n*/x", COMMITTED_TYPE_ANGLE},
     {"<new C.D()>\nx", LESS_THAN},
     {"<A | new C<T>>\nx", COMMITTED_TYPE_ANGLE},
@@ -97,6 +111,7 @@ static void looking_ahead_marks_only_the_opening_angle(void) {
   };
   ScannerState *scanner = tree_sitter_typescript_external_scanner_create();
   for (size_t i = 0; i < LENGTH(cases); ++i) {
+    deserialize(scanner, NULL, 0);
     TestInput input = input_for(cases[i].text);
     assert(scan(scanner, &input.lexer, valid));
     assert(input.lexer.result_symbol == cases[i].token);
@@ -105,15 +120,43 @@ static void looking_ahead_marks_only_the_opening_angle(void) {
   tree_sitter_typescript_external_scanner_destroy(scanner);
 }
 
+static void unclosed_angles_do_not_start_a_type_argument_list(void) {
+  const bool angle[TOKEN_COUNT] = {
+    [LESS_THAN] = true,
+    [COMMITTED_TYPE_ANGLE] = true
+  };
+  const bool argument[TOKEN_COUNT] = {[TYPE_ARGUMENT_START] = true};
+  const char *cases[] =
+    {"<f<", "<f<;", "<f<)", "<f<<;", "<f<f< <T>(x);", "<f<f<T, U[K]> /* > */;"};
+  ScannerState *scanner = tree_sitter_typescript_external_scanner_create();
+  char buffer[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
+  for (size_t i = 0; i < LENGTH(cases); ++i) {
+    deserialize(scanner, NULL, 0);
+    TestInput input = input_for(cases[i]);
+    assert(scan(scanner, &input.lexer, angle));
+    assert(input.lexer.result_symbol == LESS_THAN && input.end == 1);
+    unsigned length = serialize(scanner, buffer);
+    deserialize(scanner, buffer, length);
+    input = input_for(cases[i] + input.end);
+    assert(!scan(scanner, &input.lexer, argument));
+  }
+  tree_sitter_typescript_external_scanner_destroy(scanner);
+}
+
 static void comparison_lookahead_reserves_the_inner_type_arguments(void) {
   bool valid[TOKEN_COUNT] = {[LESS_THAN] = true};
   ScannerState *scanner = tree_sitter_typescript_external_scanner_create();
-  TestInput input = input_for("<A /* < */ <B.C<D<E>(x);");
+  TestInput input = input_for("<A.C /* < */ <B<D<E>(x);");
   assert(scan(scanner, &input.lexer, valid));
   assert(input.end == 1 && input.lexer.result_symbol == LESS_THAN);
 
+  const bool property[TOKEN_COUNT] = {[DOTTED_NAME_START] = true};
+  input = input_for("C /* < */ <B<D<E>(x);");
+  assert(scan(scanner, &input.lexer, property));
+  assert(input.lexer.result_symbol == DOTTED_NAME_START && input.end == 0);
+
   valid[COMMITTED_TYPE_ANGLE] = true;
-  const char *rest[] = {"<B.C<D<E>(x);", "<D<E>(x);"};
+  const char *rest[] = {"<B<D<E>(x);", "<D<E>(x);"};
   char buffer[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
   for (size_t i = 0; i < LENGTH(rest); ++i) {
     unsigned length = serialize(scanner, buffer);
@@ -238,6 +281,7 @@ int main(void) {
   test_hex_lookahead_marks_only_the_prefix();
   function_and_regexp_context_survive_serialization();
   looking_ahead_marks_only_the_opening_angle();
+  unclosed_angles_do_not_start_a_type_argument_list();
   comparison_lookahead_reserves_the_inner_type_arguments();
   overlapping_regexp_classes_mark_only_the_opening_slash();
   recovery_reuses_the_unterminated_class_lookahead();

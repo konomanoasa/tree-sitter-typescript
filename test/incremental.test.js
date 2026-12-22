@@ -42,6 +42,205 @@ function snapshot(node) {
 
 for (const { name, source, before, after } of [
   {
+    name: "removing the line break before a semicolon leaves throw without an argument",
+    source: "throw\n;",
+    before: "\n",
+    after: " ",
+  },
+  {
+    name: "replacing export with declare removes the second decorator position",
+    source: "@a export @b class D {}",
+    before: "export",
+    after: "declare",
+  },
+  {
+    name: "a second static across export and a decorator repeats the modifier",
+    source: "static export @x public class D {}",
+    before: "public class",
+    after: "static class",
+  },
+  {
+    name: "a decorated anonymous function requires default after export",
+    source: "@a export default @b function() {}",
+    before: "export default",
+    after: "export",
+  },
+  {
+    name: "a comment line break ends a public modifier after a decorator",
+    source: "@x public /* gap */ class D {}",
+    before: "/* gap */",
+    after: "/*\n*/",
+  },
+  {
+    name: "making the enclosing function async changes await in a parameter decorator",
+    source: "function outer(){ async function f(@d(await) x) {} }",
+    before: "function outer",
+    after: "async function outer",
+  },
+  {
+    name: "making the decorated function a generator changes yield in its parameter decorator",
+    source: "function* g(){ function f(@d(yield => 0) x) {} }",
+    before: "function f",
+    after: "function* f",
+  },
+  {
+    name: "exporting an ambient class changes await in a method parameter decorator",
+    source: "declare class C { m(@d(await) x): void; }",
+    before: "declare",
+    after: "export declare",
+  },
+  {
+    name: "an await reference in a generator default changes an earlier parameter decorator",
+    source: "function* f(@d({await}) x = read(z)) {}",
+    before: "read(z)",
+    after: "await(z)",
+  },
+  {
+    name: "unescaping a substitution after an invalid escape changes the template type",
+    source: `type T = \`\\1\\\${string}\`;`,
+    before: "\\$",
+    after: "$",
+  },
+  {
+    name: "a substitution before an invalid escape changes a template type argument",
+    source: "f<`a\\x`>(v);",
+    before: "a",
+    after: `\${T}`,
+  },
+  {
+    name: "starting an optional chain before a call invalidates a later private access",
+    source: "x.a<T>().#p;",
+    before: "x.a",
+    after: "x?.a",
+  },
+  {
+    name: "removing a non-null assertion makes a tagged template continue the chain",
+    source: "x?.a!`t`.#p;",
+    before: "a!",
+    after: "a",
+  },
+  {
+    name: "adding a line break after a dot separates the property from its object before in",
+    source: "x = a.b in c;",
+    before: ".b",
+    after: ".\nb",
+  },
+  {
+    name: "removing a comment line break puts the property and of on the same line",
+    source: "for (using.\nx /*\n*/ of y);",
+    before: "/*\n*/",
+    after: "/**/",
+  },
+  {
+    name: "a keyword property of an optional chain follows changes to the next comment",
+    source: "x = a?.\nif /*\n*/ in c;",
+    before: "/*\n*/",
+    after: "/*a*/",
+  },
+  {
+    name: "replacing an import type with a namespace rechecks its first qualifier",
+    source: 'type T = import("m").\nX extends U ? Y : Z;',
+    before: 'import("m")',
+    after: "ns",
+  },
+  {
+    name: "braces put an escaped modifier at the start of a statement list",
+    source: String.raw`if (ok) \u0070ublic as T;`,
+    before: String.raw`\u0070ublic as T;`,
+    after: String.raw`{ \u0070ublic as T; }`,
+  },
+  {
+    name: "removing the line break in a comment makes static precede in on the same line",
+    source: "static /*\n*/ in obj;",
+    before: "/*\n*/",
+    after: "/**/",
+  },
+  {
+    name: "a quoted specifier stops before the rest of the expression",
+    source: "import x from mod + suffix;",
+    before: "mod",
+    after: "'mod'",
+  },
+  {
+    name: "a line break detaches export attributes from the module specifier",
+    source: "export * from import<T> with {type: mode};",
+    before: "> with",
+    after: ">\nwith",
+  },
+  {
+    name: "the second from in a type-only import requires a module specifier",
+    source: "import type from from(x);",
+    before: "from(x)",
+    after: "from()",
+  },
+  {
+    name: "removing the type arguments leaves a bare import in an implements clause",
+    source: "class C implements import<T> {}",
+    before: "import<T>",
+    after: "import",
+  },
+  {
+    name: "joining the field after a member named static repeats the modifier",
+    source: "class C { static static\nx; }",
+    before: "static\nx",
+    after: "static x",
+  },
+  {
+    name: "a static parameter name becomes a repeated modifier across a decorator",
+    source: "function f(static export @d static) {}",
+    before: "@d static",
+    after: "@d static x",
+  },
+  {
+    name: "changing the pattern after export removes its parameter modifier role",
+    source: "function f(export [x]) {}",
+    before: "[x]",
+    after: "{x}",
+  },
+  {
+    name: "removing the second modifier leaves an object pattern directly after public",
+    source: "(public readonly {a}) => 1;",
+    before: "public readonly",
+    after: "public",
+  },
+  {
+    name: "a decorated parameter moves to the front of an arrow",
+    source: "async (a, @d x) => 1;",
+    before: "(a, @d",
+    after: "(@d",
+  },
+  {
+    name: "removing type parameters exposes a decorator at the start of a function type",
+    source: "type F = <T>(@d x) => void;",
+    before: "<T>(",
+    after: "(",
+  },
+  {
+    name: "a parenthesized modifier can introduce a parameter after editing as to satisfies",
+    source: "(public as T);",
+    before: " as ",
+    after: " satisfies ",
+  },
+  {
+    name: "removing a semicolon lets escaped from continue a named export across a line break",
+    source: String.raw`export {x};
+fr\u006fm;`,
+    before: "};",
+    after: "}",
+  },
+  {
+    name: "a function return type turns the escaped parameter is into a predicate keyword",
+    source: String.raw`type P = asserts \u0069s;`,
+    before: "= asserts",
+    after: "= () => asserts",
+  },
+  {
+    name: "removing the optional marker turns a method named new into a construct signature",
+    source: String.raw`type X = { \u006eew?(): T };`,
+    before: "?(",
+    after: "(",
+  },
+  {
     name: "an escaped identifier crosses the TypeScript Unicode version boundary",
     source: String.raw`const \u{2EBF0} = 1;`,
     before: "2EBF0",
@@ -64,6 +263,12 @@ for (const { name, source, before, after } of [
     source: "function f() { type R<T, await> = T; }",
     before: "function f",
     after: "async function f",
+  },
+  {
+    name: "a line break turns postfix increment and addition into an invalid prefix update",
+    source: "1+++value;",
+    before: "1",
+    after: "1\n",
   },
   {
     name: "a line break inside a comment separates async from a let arrow",
@@ -181,16 +386,40 @@ for (const { name, source, before, after } of [
     after: ";",
   },
   {
+    name: "restoring a call cut off at the last opening angle rechecks the outer type arguments",
+    source: "f<G<H<T>>>(x);",
+    before: "H<T>>>(x);",
+    after: "H<",
+  },
+  {
     name: "restoring a generic function type after adjacent opening angles restores the call",
     source: "f<<T>(x: T) => T>(v);",
     before: "T>",
     after: "<T>",
   },
   {
+    name: "parenthesizing the shift operand commits to an incomplete generic function type",
+    source: "f << T >> x;",
+    before: "x",
+    after: "(x)",
+  },
+  {
     name: "restoring a closing class bracket and slash recovers the Unicode pattern",
     source: "const r = /[a/[b/[c]/u;",
     before: "[c]/u;",
     after: "[c",
+  },
+  {
+    name: "removing the operand of keyof cannot turn a generic call into comparisons",
+    source: "f<keyof T>(x);",
+    before: "keyof T",
+    after: "keyof",
+  },
+  {
+    name: "removing a line break after keyof attaches type arguments to a missing operand",
+    source: "f<keyof/*\n*/<T>>(x);",
+    before: "/*\n*/",
+    after: "/**/",
   },
   {
     name: "nested type arguments recover after restoring the outer closing bracket",
@@ -231,6 +460,63 @@ for (const { name, source, before, after } of [
     );
   });
 }
+
+test("editing of switches between an expression, an empty list and initialized bindings", () => {
+  const parser = createParser();
+  let source = "for (using of items);";
+  let tree = parser.parse(source);
+  assert.equal(tree.rootNode.hasError, false);
+  for (const [before, after, left] of [
+    ["using", "await using", ["await", "using"]],
+    ["of items", "of of items", ["await", "using", "of"]],
+    [
+      "of of",
+      "of = a ?? b || c, x of",
+      ["await", "using", "of = a ?? b || c", ",", "x"],
+    ],
+    ["await using of = a ?? b || c, x", "using", ["using"]],
+  ]) {
+    source = replace(tree, source, before, after);
+    tree = parser.parse(source, tree);
+    const root = tree.rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(
+      snapshot(root),
+      snapshot(createParser().parse(source).rootNode),
+    );
+    const loop = root.firstNamedChild;
+    assert.deepEqual(
+      loop?.childrenForFieldName("left").map((node) => node.text),
+      left,
+      source,
+    );
+    assert.equal(loop?.childForFieldName("right")?.text, "items", source);
+  }
+});
+
+test("an edit moves in between the loop header and a nested arrow body", () => {
+  const parser = createParser();
+  let source = "for (x => x in obj);";
+  let tree = parser.parse(source);
+  assert.equal(tree.rootNode.hasError, false);
+  for (const [before, after, kind, body] of [
+    ["x in obj", "(x in obj) of items", "for_of_statement", "(x in obj)"],
+    ["(x in obj) of items", "x in obj", "for_in_statement", "x"],
+  ]) {
+    source = replace(tree, source, before, after);
+    tree = parser.parse(source, tree);
+    const root = tree.rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(
+      snapshot(root),
+      snapshot(createParser().parse(source).rootNode),
+    );
+    const loop = root.firstNamedChild;
+    assert.equal(loop?.type, kind, source);
+    const arrow = loop?.childForFieldName("left");
+    assert.equal(arrow?.childForFieldName("body")?.text, body, source);
+  }
+});
 
 test("the next declaration determines whether static crosses the line break", () => {
   const parser = createParser();
@@ -452,6 +738,36 @@ test("edits to types, generic calls and async context match fresh parses at each
   }
 });
 
+test("a comment line break moves the throw argument into a separate statement", () => {
+  const parser = createParser();
+  let source = "throw /* */ (x);";
+  let tree = parser.parse(source);
+  for (const [before, after] of [
+    ["/* */", "/*\n*/"],
+    ["/*\n*/", "/* */"],
+  ]) {
+    source = replace(tree, source, before, after);
+    tree = parser.parse(source, tree);
+    const root = tree.rootNode;
+    assert.equal(root.hasError, false);
+    const statement = root.firstNamedChild;
+    assert.equal(statement?.type, "throw_statement");
+    const argument = statement?.childForFieldName("argument");
+    if (after.includes("\n")) {
+      assert.equal(argument, null);
+      assert.equal(root.namedChild(1)?.type, "expression_statement");
+      assert.equal(root.namedChild(1)?.text, "(x);");
+    } else {
+      assert.equal(argument?.text, "(x)");
+      assert.equal(root.namedChildCount, 1);
+    }
+    assert.deepEqual(
+      snapshot(root),
+      snapshot(createParser().parse(source).rootNode),
+    );
+  }
+});
+
 test("a line break inside a comment separates a type alias from an array expression", () => {
   const parser = createParser();
   let source = "type Selected = T/* */[K];";
@@ -629,6 +945,25 @@ test("editing a constructor or its following line break rechecks the type argume
       snapshot(createParser().parse(source).rootNode),
     );
   }
+});
+
+test("a rest marker restores a tuple label after edits to an invalid type argument", () => {
+  const parser = createParser();
+  let source = "f<A, [case /*g*/? /*q*/ : U]>(x);";
+  let tree = parser.parse(source);
+  assert.equal(tree.rootNode.hasError, true);
+  source = replace(tree, source, "? /*q*/ : U", ": U");
+  tree = parser.parse(source, tree);
+  assert.equal(tree.rootNode.hasError, true);
+  source = replace(tree, source, "case", "...case");
+  tree = parser.parse(source, tree);
+  assert.equal(tree.rootNode.hasError, false);
+  const member = tree.rootNode.descendantsOfType("named_tuple_member")[0];
+  assert.equal(member.childForFieldName("name")?.text, "case");
+  assert.deepEqual(
+    snapshot(tree.rootNode),
+    snapshot(createParser().parse(source).rootNode),
+  );
 });
 
 test("editing a return type reassigns the arrow to a function type or an expression", () => {

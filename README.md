@@ -1,9 +1,10 @@
 # tree-sitter-typescript
 
 [![CI](https://github.com/konomanoasa/tree-sitter-typescript/actions/workflows/ci.yaml/badge.svg)](https://github.com/konomanoasa/tree-sitter-typescript/actions/workflows/ci.yaml)
-[![crates.io](https://img.shields.io/crates/v/konomanoasa-tree-sitter-typescript)](https://crates.io/crates/konomanoasa-tree-sitter-typescript)
-[![npm](https://img.shields.io/npm/v/@konomanoasa/tree-sitter-typescript)](https://www.npmjs.com/package/@konomanoasa/tree-sitter-typescript)
-[![PyPI](https://img.shields.io/pypi/v/konomanoasa-tree-sitter-typescript)](https://pypi.org/project/konomanoasa-tree-sitter-typescript/)
+[![crates.io](https://img.shields.io/crates/v/konomanoasa-tree-sitter-typescript?color=ea7233)](https://crates.io/crates/konomanoasa-tree-sitter-typescript)
+[![Go](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fpkg.go.dev%2Fv1%2Fmodule%2Fgithub.com%2Fkonomanoasa%2Ftree-sitter-typescript&query=%24.version&label=go&color=ea7233)](https://pkg.go.dev/github.com/konomanoasa/tree-sitter-typescript/bindings/go)
+[![npm](https://img.shields.io/npm/v/@konomanoasa/tree-sitter-typescript?color=ea7233)](https://www.npmjs.com/package/@konomanoasa/tree-sitter-typescript)
+[![PyPI](https://img.shields.io/pypi/v/konomanoasa-tree-sitter-typescript?color=ea7233)](https://pypi.org/project/konomanoasa-tree-sitter-typescript/)
 
 [Tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for
 TypeScript 7.1.2.

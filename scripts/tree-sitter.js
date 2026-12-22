@@ -246,11 +246,13 @@ function tokenHeader({ externals, reserved, rules }) {
     "static const char *const reserved_words[] = {",
     ...reserved.global.map(({ value }) => `  "${value}",`),
     "};",
-    ...["declaration", "type_member"].flatMap((kind) => [
-      `static const char *const ${kind}_modifiers[] = {`,
-      ...rules[`_${kind}_modifier_word`].members.map(
-        ({ value }) => `  "${value}",`,
-      ),
+    ...[
+      "declaration_modifier",
+      "type_member_modifier",
+      "type_operator",
+    ].flatMap((kind) => [
+      `static const char *const ${kind}s[] = {`,
+      ...rules[`_${kind}_word`].members.map(({ value }) => `  "${value}",`),
       "};",
     ]),
     "static const char *const predefined_types[] = {",

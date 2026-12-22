@@ -41,6 +41,24 @@ return 1 + ;
 
 
 ==================
+A throw statement takes its argument only on the same line
+==================
+throw error;
+throw
+next();
+
+---
+
+(source_file
+  (throw_statement
+    argument: (identifier))
+  (throw_statement)
+  (expression_statement
+    expression: (call_expression
+      function: (identifier)
+      arguments: (arguments))))
+
+==================
 Script and module declarations share the same root
 ==================
 const x = 1;
@@ -158,9 +176,10 @@ for (await using handle: Resource of resources) handle;
 
 (source_file
   (for_of_statement
-    left: (identifier)
-    type: (type_annotation
-      (type_identifier))
+    left: (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (type_identifier)))
     right: (identifier)
     body: (expression_statement
       expression: (identifier))))
@@ -185,6 +204,43 @@ new function() {}();
         parameters: (formal_parameters)
         body: (statement_block))
       arguments: (arguments))))
+
+==================
+An iteration separator can end an arrow body after a nested arrow or membership test
+==================
+for (x => async of => of in source);
+for await (x => (x in obj) of items);
+
+---
+
+(source_file
+  (for_in_statement
+    left: (arrow_function
+      parameters: (identifier)
+      body: (arrow_function
+        parameters: (identifier)
+        body: (identifier)))
+    right: (identifier)
+    body: (empty_statement))
+  (for_of_statement
+    left: (arrow_function
+      parameters: (identifier)
+      body: (parenthesized_expression
+        (binary_expression
+          left: (identifier)
+          right: (identifier))))
+    right: (identifier)
+    body: (empty_statement)))
+
+==================
+A yield operand inside an arrow takes priority over the of separator
+:error
+==================
+for (x => yield of items);
+
+---
+
+
 
 ==================
 A parenthesized membership test is a classic for initializer
@@ -289,20 +345,119 @@ Destructuring assignment accepts a member target with a default
         right: (identifier)))))
 
 ==================
-Unparenthesized logical disjunction cannot be a coalescing operand
-:error
+Coalescing and disjunction associate to the left below conjunction
 ==================
 v ?? a || b;
+for (a || b ?? c && d of items);
 
 ---
 
-
+(source_file
+  (expression_statement
+    expression: (binary_expression
+      left: (binary_expression
+        left: (identifier)
+        right: (identifier))
+      right: (identifier)))
+  (for_of_statement
+    left: (binary_expression
+      left: (binary_expression
+        left: (identifier)
+        right: (identifier))
+      right: (binary_expression
+        left: (identifier)
+        right: (identifier)))
+    right: (identifier)
+    body: (empty_statement)))
 
 ==================
 A unary expression cannot be the unparenthesized base of a power
 :error
 ==================
 -v ** x;
+
+---
+
+
+
+==================
+Prefix updates keep literals, calls and parenthesized operands before type checking
+==================
+++1;
+++f();
+++(-x);
+--(<T>x);
+
+---
+
+(source_file
+  (expression_statement
+    expression: (update_expression
+      argument: (number
+        (decimal_digits))))
+  (expression_statement
+    expression: (update_expression
+      argument: (call_expression
+        function: (identifier)
+        arguments: (arguments))))
+  (expression_statement
+    expression: (update_expression
+      argument: (parenthesized_expression
+        (unary_expression
+          argument: (identifier)))))
+  (expression_statement
+    expression: (update_expression
+      argument: (parenthesized_expression
+        (type_assertion
+          type: (type_identifier)
+          expression: (identifier))))))
+
+==================
+Prefix increment cannot take an unparenthesized unary expression
+:error
+==================
+++-x;
+
+---
+
+
+
+==================
+Prefix decrement cannot take an unparenthesized type assertion
+:error
+==================
+--<T>x;
+
+---
+
+
+
+==================
+Prefix increment cannot take an await expression in a module
+:error
+==================
+++await(x);
+
+---
+
+
+
+==================
+A prefix update cannot directly contain another update in a for initializer
+:error
+==================
+for (++i++;;) {}
+
+---
+
+
+
+==================
+A line break prevents postfix increment before unary plus
+:error
+==================
+1
++++value;
 
 ---
 
@@ -447,12 +602,13 @@ for (let [x = k in obj] of values) {}
 
 (source_file
   (for_of_statement
-    left: (array_pattern
-      (assignment_pattern
-        left: (identifier)
-        right: (binary_expression
+    left: (variable_declarator
+      name: (array_pattern
+        (assignment_pattern
           left: (identifier)
-          right: (identifier))))
+          right: (binary_expression
+            left: (identifier)
+            right: (identifier)))))
     right: (identifier)
     body: (statement_block)))
 
@@ -545,7 +701,7 @@ x = y;
       right: (identifier))))
 
 ==================
-A for-of using declaration requires a binding name after using
+The first of separates a using expression or names an await using binding
 ==================
 for (using of x);
 for (using x of y);
@@ -562,11 +718,13 @@ for (using;;);
     right: (identifier)
     body: (empty_statement))
   (for_of_statement
-    left: (identifier)
+    left: (variable_declarator
+      name: (identifier))
     right: (identifier)
     body: (empty_statement))
   (for_of_statement
-    left: (identifier)
+    left: (variable_declarator
+      name: (identifier))
     right: (identifier)
     body: (empty_statement))
   (for_of_statement
@@ -584,7 +742,7 @@ for (using;;);
     body: (empty_statement)))
 
 ==================
-A plain using cannot declare a binding named of in a for-of head
+Plain using followed by two of tokens starts a for-of expression
 :error
 ==================
 for (using of of x);
@@ -975,7 +1133,8 @@ second */ using resource of resources) {}
     (comment
       (comment_marker)
       (comment_text))
-    left: (identifier)
+    left: (variable_declarator
+      name: (identifier))
     right: (identifier)
     body: (statement_block)))
 
@@ -1015,14 +1174,16 @@ for (await using handle in xs);
 
 (source_file
   (for_in_statement
-    left: (identifier
-      part: (escape_sequence
-        value: (hex4_digits))
-      part: (identifier_text))
+    left: (variable_declarator
+      name: (identifier
+        part: (escape_sequence
+          value: (hex4_digits))
+        part: (identifier_text)))
     right: (identifier)
     body: (empty_statement))
   (for_in_statement
-    left: (identifier)
+    left: (variable_declarator
+      name: (identifier))
     right: (identifier)
     body: (empty_statement)))
 

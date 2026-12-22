@@ -121,9 +121,33 @@ type Entry = import("m").default;
     name: (type_identifier)
     value: (nested_type_identifier
       module: (import_type
-        source: (string
-          (string_content)))
+        source: (literal_type
+          (string
+            (string_content))))
       name: (type_identifier))))
+
+==================
+An import type takes a type and separates its attributes from the module name
+==================
+type Box = import(A | "b", {with: {type: info.kind}});
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (import_type
+      source: (union_type
+        left: (type_identifier)
+        right: (literal_type
+          (string
+            (string_content))))
+      options: (import_attributes
+        (import_attribute
+          key: (identifier)
+          value: (member_expression
+            object: (identifier)
+            property: (identifier)))))))
 
 ==================
 An index signature and a generic call signature begin on their own lines
@@ -1149,6 +1173,40 @@ type G = abstract new (x: A) => x is T;
         type: (type_identifier)))))
 
 ==================
+The colon distinguishes tuple labels from optional and rest types
+==================
+type Labels = [void: U, import?: V, ...break: W[]];
+type Types = [void, void?, ...break];
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (tuple_type
+      (named_tuple_member
+        name: (identifier)
+        type: (type_annotation
+          (type_identifier)))
+      (named_tuple_member
+        name: (identifier)
+        type: (type_annotation
+          (type_identifier)))
+      (named_tuple_member
+        name: (identifier)
+        type: (type_annotation
+          (array_type
+            element: (type_identifier))))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (tuple_type
+      (predefined_type)
+      (optional_type
+        (predefined_type))
+      (rest_type
+        (type_identifier)))))
+
+==================
 A trailing type question mark does not consume a tuple label or conditional separator
 ==================
 type R<T> = T extends U ? [x?: T] : T?;
@@ -1181,3 +1239,25 @@ type V = #x;
   (type_alias_declaration
     name: (type_identifier)
     value: (private_identifier)))
+
+==================
+A template type without substitutions accepts invalid escapes even inside another type
+==================
+type T = `\1`;
+type U = `a${`\x`}b`;
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (template_literal_type
+      (invalid_escape_sequence)))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (template_literal_type
+      (template_content)
+      (template_type_substitution
+        type: (template_literal_type
+          (invalid_escape_sequence)))
+      (template_content))))
