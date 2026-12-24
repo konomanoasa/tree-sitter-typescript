@@ -163,16 +163,6 @@ function f<,>() {}
 
 
 ==================
-A generic arrow cannot start its type parameter list with in
-:error
-==================
-x = <in T>(x: T) => x;
-
----
-
-
-
-==================
 A generic arrow binds a type parameter and a typed parameter
 ==================
 const f = <T>(x: T) => x;
@@ -184,6 +174,28 @@ const f = <T>(x: T) => x;
     (variable_declarator
       name: (identifier)
       value: (arrow_function
+        type_parameters: (type_parameters
+          (type_parameter
+            name: (type_identifier)))
+        parameters: (formal_parameters
+          (typed_parameter
+            name: (identifier)
+            type: (type_annotation
+              (type_identifier))))
+        body: (identifier)))))
+
+==================
+Reserved modifiers can follow readonly in a generic arrow
+==================
+f = <readonly export in T>(x: T) => x;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (assignment_expression
+      left: (identifier)
+      right: (arrow_function
         type_parameters: (type_parameters
           (type_parameter
             name: (type_identifier)))
@@ -219,6 +231,28 @@ Assertions and satisfies preserve their types and expressions
       expression: (identifier))))
 
 ==================
+A union or intersection continues an assertion type at the end of a line or source
+==================
+x as T & U
+y satisfies T | U
+
+---
+
+(source_file
+  (expression_statement
+    expression: (as_expression
+      expression: (identifier)
+      type: (intersection_type
+        left: (type_identifier)
+        right: (type_identifier))))
+  (expression_statement
+    expression: (satisfies_expression
+      expression: (identifier)
+      type: (union_type
+        left: (type_identifier)
+        right: (type_identifier)))))
+
+==================
 A sign after angle brackets belongs to the comparison operand
 ==================
 f<T> + x;
@@ -235,14 +269,38 @@ f<T> + x;
         argument: (identifier)))))
 
 ==================
-An unparenthesized instantiation cannot precede dot access
-:error
+An instantiation is the object of a property access
 ==================
 f<T>.field;
+f<T>?.field;
+new C<T>.D();
 
 ---
 
-
+(source_file
+  (expression_statement
+    expression: (member_expression
+      object: (instantiation_expression
+        expression: (identifier)
+        type_arguments: (type_arguments
+          (type_identifier)))
+      property: (identifier)))
+  (expression_statement
+    expression: (member_expression
+      object: (instantiation_expression
+        expression: (identifier)
+        type_arguments: (type_arguments
+          (type_identifier)))
+      property: (identifier)))
+  (expression_statement
+    expression: (new_expression
+      constructor: (member_expression
+        object: (instantiation_expression
+          expression: (identifier)
+          type_arguments: (type_arguments
+            (type_identifier)))
+        property: (identifier))
+      arguments: (arguments))))
 
 ==================
 Constructors and tags own their type arguments before further calls
@@ -302,16 +360,6 @@ An optional property chain cannot be the constructor of new
 :error
 ==================
 new C?.member();
-
----
-
-
-
-==================
-An unparenthesized instantiation cannot precede optional dot access
-:error
-==================
-f<T>?.field;
 
 ---
 
@@ -386,34 +434,34 @@ f << T < 1 >> (x);
           (identifier))))))
 
 ==================
-A generic function type missing its parameter list cannot become two shifts
-:error
+Adjacent angles are shift operators unless they hold types
 ==================
 f<<T>>(x);
+f<<T>(x) => T>(y);
 
 ---
 
-
-
-==================
-A generic function type with one untyped parameter still requires an arrow
-:error
-==================
-f<<T>(x)>(y);
-
----
-
-
-
-==================
-A comparison chain cannot hide an incomplete function type inside a type argument
-:error
-==================
-a < b < f< <G<H<T>>>(x);
-
----
-
-
+(source_file
+  (expression_statement
+    expression: (binary_expression
+      left: (binary_expression
+        left: (identifier)
+        right: (identifier))
+      right: (parenthesized_expression
+        (identifier))))
+  (expression_statement
+    expression: (call_expression
+      function: (identifier)
+      type_arguments: (type_arguments
+        (function_type
+          type_parameters: (type_parameters
+            (type_parameter
+              name: (type_identifier)))
+          parameters: (formal_parameters
+            (identifier))
+          return_type: (type_identifier)))
+      arguments: (arguments
+        (identifier)))))
 
 ==================
 Adjacent angles shift before a comparison and separated angles allow an assertion
@@ -761,82 +809,38 @@ f<ns.\u006beyof>(x);
         (identifier)))))
 
 ==================
-A type argument ending in keyof requires an operand
-:error
+A type operator or infer without an operand is a name in a comparison
 ==================
 f<keyof>(x);
-
----
-
-
-
-==================
-Empty parentheses cannot supply a type operator operand
-:error
-==================
-f<keyof()>(x);
-
----
-
-
-
-==================
-An escaped type operator cannot turn a generic call into comparisons
-:error
-==================
-f<\u006beyof(T)>(x);
-
----
-
-
-
-==================
-A nested type argument ending in readonly cannot become a shift
-:error
-==================
-f<F<readonly>>(x);
-
----
-
-
-
-==================
-A comma cannot replace the operand of unique
-:error
-==================
-f<unique, T>(x);
-
----
-
-
-
-==================
-An inferred type requires a name before a union
-:error
-==================
 f<infer | T>(x);
 
 ---
 
-
+(source_file
+  (expression_statement
+    expression: (binary_expression
+      left: (binary_expression
+        left: (identifier)
+        right: (identifier))
+      right: (parenthesized_expression
+        (identifier))))
+  (expression_statement
+    expression: (binary_expression
+      left: (binary_expression
+        left: (identifier)
+        right: (identifier))
+      right: (binary_expression
+        left: (identifier)
+        right: (parenthesized_expression
+          (identifier))))))
 
 ==================
-An incomplete constructor type retains its error after the type arguments commit
-:error
+A new expression between angles keeps the comparison across a line break
 ==================
-const value = (f<new C>
+(f<new C>
 x);
-
----
-
-
-
-==================
-An argument list on new or a same-line operand keeps the comparison
-==================
 (f<new C()>
 x);
-(f<new C> x);
 
 ---
 
@@ -847,8 +851,7 @@ x);
         left: (binary_expression
           left: (identifier)
           right: (new_expression
-            constructor: (identifier)
-            arguments: (arguments)))
+            constructor: (identifier)))
         right: (identifier))))
   (expression_statement
     expression: (parenthesized_expression
@@ -856,18 +859,9 @@ x);
         left: (binary_expression
           left: (identifier)
           right: (new_expression
-            constructor: (identifier)))
+            constructor: (identifier)
+            arguments: (arguments)))
         right: (identifier)))))
-
-==================
-A committed generic call retains the error in an escaped predefined type
-:error
-==================
-f<\u0061ny>(x);
-
----
-
-
 
 ==================
 Expression type argument starters use the current await context

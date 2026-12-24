@@ -154,6 +154,35 @@ const Model = @sealed class {};
         body: (class_body)))))
 
 ==================
+Modifiers and decorators after a decorator belong to the class expression
+==================
+x = @a export @b abstract class {};
+x = @c default static @d default class E {};
+
+---
+
+(source_file
+  (expression_statement
+    expression: (assignment_expression
+      left: (identifier)
+      right: (class_expression
+        (decorator
+          expression: (identifier))
+        (decorator
+          expression: (identifier))
+        body: (class_body))))
+  (expression_statement
+    expression: (assignment_expression
+      left: (identifier)
+      right: (class_expression
+        (decorator
+          expression: (identifier))
+        (decorator
+          expression: (identifier))
+        name: (identifier)
+        body: (class_body)))))
+
+==================
 A decorator takes a left-hand-side expression that ends before an element access
 ==================
 @x! class A {}
@@ -400,9 +429,10 @@ class C {
       (class_field
         name: (identifier))
       (index_signature
-        name: (identifier)
-        index: (type_annotation
-          (predefined_type))
+        parameter: (typed_parameter
+          name: (identifier)
+          type: (type_annotation
+            (predefined_type)))
         type: (type_annotation
           (type_identifier))))))
 
@@ -421,28 +451,159 @@ class C {
     name: (identifier)
     body: (class_body
       (index_signature
-        name: (identifier)
-        index: (type_annotation
-          (predefined_type))
+        parameter: (typed_parameter
+          name: (identifier)
+          type: (type_annotation
+            (predefined_type)))
         type: (type_annotation
           (type_identifier)))
       (index_signature
-        name: (identifier)
-        index: (type_annotation
-          (predefined_type))
+        parameter: (typed_parameter
+          name: (identifier)
+          type: (type_annotation
+            (predefined_type)))
         type: (type_annotation
           (type_identifier))))))
 
 ==================
-A parameter modifier requires its name on the same line
-:error
+A comma can end a class index signature and separate expressions in a computed name
 ==================
-class C { constructor(public
-x) {} }
+class C {
+  [k: string]: T,
+  [a.b, c] = 1;
+}
+x = { [a, b]: 1 };
 
 ---
 
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (index_signature
+        parameter: (typed_parameter
+          name: (identifier)
+          type: (type_annotation
+            (predefined_type)))
+        type: (type_annotation
+          (type_identifier)))
+      (class_field
+        name: (computed_property_name
+          (sequence_expression
+            (member_expression
+              object: (identifier)
+              property: (identifier))
+            (identifier)))
+        value: (number
+          (decimal_digits)))))
+  (expression_statement
+    expression: (assignment_expression
+      left: (identifier)
+      right: (object
+        (property
+          name: (computed_property_name
+            (sequence_expression
+              (identifier)
+              (identifier)))
+          value: (number
+            (decimal_digits)))))))
 
+==================
+Export and default precede another decorator list on a class member
+==================
+class C {
+  static export @d x = 1
+  @a default @b() y() {}
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (class_field
+        (decorator
+          expression: (identifier))
+        name: (identifier)
+        value: (number
+          (decimal_digits)))
+      (method_definition
+        (decorator
+          expression: (identifier))
+        (decorator
+          expression: (call_expression
+            function: (identifier)
+            arguments: (arguments)))
+        name: (identifier)
+        parameters: (formal_parameters)
+        body: (statement_block)))))
+
+==================
+A mark ends a field named declare before a member on the same line
+==================
+class C { declare! x; declare? *y() {} }
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (class_field
+        name: (identifier))
+      (class_field
+        name: (identifier))
+      (class_field
+        name: (identifier))
+      (method_definition
+        name: (identifier)
+        parameters: (formal_parameters)
+        body: (statement_block)))))
+
+==================
+A bare super can be a decorator before an opening bracket
+==================
+class C { @super[k] = 1 }
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (class_field
+        (decorator
+          expression: (super))
+        name: (computed_property_name
+          (identifier))
+        value: (number
+          (decimal_digits))))))
+
+==================
+A line break may follow a modifier of a parameter or type parameter
+==================
+class C<in
+T> { constructor(public
+x: T) {} }
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    body: (class_body
+      (method_definition
+        name: (identifier)
+        parameters: (formal_parameters
+          (parameter_property
+            name: (identifier)
+            type: (type_annotation
+              (type_identifier))))
+        body: (statement_block)))))
 
 ==================
 Modifier keywords can name parameters and shorthand properties
@@ -760,10 +921,9 @@ class C {
                 (identifier)))))))))
 
 ==================
-A computed await name coexists with private operands of await and yield
+A private name can be the operand of await and yield in a field
 ==================
 class C {
-  [await] = x;
   a = await #x;
   b = yield #x;
 }
@@ -775,10 +935,6 @@ class C {
     name: (identifier)
     body: (class_body
       (class_field
-        name: (computed_property_name
-          (identifier))
-        value: (identifier))
-      (class_field
         name: (identifier)
         value: (await_expression
           argument: (private_identifier)))
@@ -786,6 +942,88 @@ class C {
         name: (identifier)
         value: (yield_expression
           argument: (private_identifier))))))
+
+==================
+An ambient declaration of a module can use await as a name
+==================
+declare class C extends await(k) { [await]: T }
+export declare interface I { [await.x]: T }
+declare let { [await]: a }: T;
+await(v);
+
+---
+
+(source_file
+  (ambient_declaration
+    declaration: (class_declaration
+      name: (identifier)
+      heritage: (call_expression
+        function: (identifier)
+        arguments: (arguments
+          (identifier)))
+      body: (class_body
+        (class_field
+          name: (computed_property_name
+            (identifier))
+          type: (type_annotation
+            (type_identifier))))))
+  (export_declaration
+    declaration: (ambient_declaration
+      declaration: (interface_declaration
+        name: (type_identifier)
+        body: (object_type
+          (property_signature
+            name: (computed_property_name
+              (member_expression
+                object: (identifier)
+                property: (identifier)))
+            type: (type_annotation
+              (type_identifier)))))))
+  (ambient_declaration
+    declaration: (lexical_declaration
+      (variable_declarator
+        name: (object_pattern
+          (pair_pattern
+            name: (computed_property_name
+              (identifier))
+            value: (identifier)))
+        type: (type_annotation
+          (type_identifier)))))
+  (expression_statement
+    expression: (await_expression
+      argument: (parenthesized_expression
+        (identifier)))))
+
+==================
+Await in a computed name of a module takes its operand
+==================
+({ [await(a)]: b } = c);
+class C { [await(d)]() {} }
+
+---
+
+(source_file
+  (expression_statement
+    expression: (parenthesized_expression
+      (assignment_expression
+        left: (assignment_object_pattern
+          (assignment_pair
+            name: (computed_property_name
+              (await_expression
+                argument: (parenthesized_expression
+                  (identifier))))
+            value: (identifier)))
+        right: (identifier))))
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (method_definition
+        name: (computed_property_name
+          (await_expression
+            argument: (parenthesized_expression
+              (identifier))))
+        parameters: (formal_parameters)
+        body: (statement_block)))))
 
 ==================
 A private identifier cannot be a variable binding
@@ -796,6 +1034,54 @@ let #x = a;
 ---
 
 
+
+==================
+Private names keep their spelling as keys and enum members
+==================
+x = { #a: 1, #b() {} };
+let { #a: b } = x;
+type T = { readonly #c: U; get #d(): U };
+enum E { #e = 1 }
+
+---
+
+(source_file
+  (expression_statement
+    expression: (assignment_expression
+      left: (identifier)
+      right: (object
+        (property
+          name: (private_identifier)
+          value: (number
+            (decimal_digits)))
+        (method_definition
+          name: (private_identifier)
+          parameters: (formal_parameters)
+          body: (statement_block)))))
+  (lexical_declaration
+    (variable_declarator
+      name: (object_pattern
+        (pair_pattern
+          name: (private_identifier)
+          value: (identifier)))
+      value: (identifier)))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (object_type
+      (property_signature
+        name: (private_identifier)
+        type: (type_annotation
+          (type_identifier)))
+      (method_signature
+        name: (private_identifier)
+        return_type: (type_annotation
+          (type_identifier)))))
+  (enum_declaration
+    name: (identifier)
+    (enum_member
+      name: (private_identifier)
+      value: (number
+        (decimal_digits)))))
 
 ==================
 Field initializers treat a bare await as an identifier
@@ -979,6 +1265,54 @@ class C extends {} {}
     body: (class_body)))
 
 ==================
+The word implements is a base before another clause and starts a clause before an expression
+==================
+class A extends implements extends B {}
+interface I implements implements extends J {}
+class C extends implements .5 {}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    heritage: (identifier)
+    heritage: (identifier)
+    body: (class_body))
+  (interface_declaration
+    name: (type_identifier)
+    implements: (type_identifier)
+    extends: (type_identifier)
+    body: (object_type))
+  (class_declaration
+    name: (identifier)
+    implements: (number
+      (decimal_digits))
+    body: (class_body)))
+
+==================
+An exported or ambient class with an empty heritage clause keeps its empty body
+==================
+export class A extends {}
+declare class B implements {}
+export default class extends {}
+
+---
+
+(source_file
+  (export_declaration
+    declaration: (class_declaration
+      name: (identifier)
+      body: (class_body)))
+  (ambient_declaration
+    declaration: (class_declaration
+      name: (identifier)
+      body: (class_body)))
+  (export_declaration
+    declaration: (class_declaration
+      body: (class_body))))
+
+==================
 A decorator in an ordinary function can name await
 ==================
 function f() {
@@ -1020,6 +1354,26 @@ for (let;;);
       value: (identifier)))
   (for_statement
     body: (empty_statement)))
+
+==================
+A constant and a destructuring declaration may omit the initializer
+==================
+const x;
+let { y }, [z];
+
+---
+
+(source_file
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)))
+  (lexical_declaration
+    (variable_declarator
+      name: (object_pattern
+        (identifier)))
+    (variable_declarator
+      name: (array_pattern
+        (identifier)))))
 
 ==================
 A leading async let starts a declaration even when followed by an arrow
@@ -1079,6 +1433,33 @@ declare public static class D {}
     declaration: (class_declaration
       name: (identifier)
       body: (class_body))))
+
+==================
+An async modifier before another modifier makes the function asynchronous
+==================
+async public function f() { await(x); }
+async export function* g() { await(x); }
+
+---
+
+(source_file
+  (async_function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (expression_statement
+        expression: (await_expression
+          argument: (parenthesized_expression
+            (identifier))))))
+  (export_declaration
+    declaration: (async_generator_declaration
+      name: (identifier)
+      parameters: (formal_parameters)
+      body: (statement_block
+        (expression_statement
+          expression: (await_expression
+            argument: (parenthesized_expression
+              (identifier))))))))
 
 ==================
 A parameter modifier can precede a parameter named satisfies

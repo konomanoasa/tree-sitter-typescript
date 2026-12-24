@@ -63,7 +63,7 @@ test("the CLI selects TypeScript for .ts and highlights type, value and contextu
     [")", "punctuation.bracket"],
     [":", "punctuation.delimiter"],
     [" "],
-    ["x", "variable"],
+    ["x", "variable.parameter"],
     [" "],
     ["is", "keyword.operator"],
     [" "],
@@ -99,7 +99,7 @@ test("the CLI selects TypeScript for .ts and highlights type, value and contextu
     ["v", "variable.parameter"],
     ["){}}", "punctuation.bracket"],
     ["\n"],
-    ["@"],
+    ["@", "attribute"],
     ["x", "variable"],
     [" "],
     ["in", "keyword.modifier"],
@@ -117,7 +117,7 @@ test("the CLI selects TypeScript for .ts and highlights type, value and contextu
     [" "],
     ["default", "keyword.import"],
     [" "],
-    ["@"],
+    ["@", "attribute"],
     ["x", "variable"],
     [" "],
     ["class", "keyword.type"],
@@ -224,6 +224,15 @@ test("the CLI selects TypeScript for .ts and highlights type, value and contextu
     ["src", "variable"],
     [")", "punctuation.bracket"],
     [";", "punctuation.delimiter"],
+    ["\n"],
+    ["x", "variable"],
+    [" "],
+    ["as", "keyword.operator"],
+    [" "],
+    ["c", "keyword"],
+    ["\\u006f", "string.escape"],
+    ["nst", "keyword"],
+    [";", "punctuation.delimiter"],
   ];
   const source = segments.map(([text]) => text).join("");
   writeFileSync(path, source);
@@ -273,9 +282,9 @@ test("the CLI selects TypeScript for .ts and highlights type, value and contextu
   );
 });
 
-test("Quoted and unquoted signatures and enum members preserve escapes and computed names", () => {
+test("Quoted, unquoted and private signatures and enum members preserve escapes and computed names", () => {
   const source = [
-    'interface I { key: T; "x": T; "run"(): T; [key]: T }',
+    'interface I { key: T; "x": T; "run"(): T; #call(): T; [key]: T }',
     'enum Color { Red, "Blue", "Light\\nBlue" }',
   ].join("\n");
   const root = createParser().parse(source).rootNode;
@@ -284,7 +293,9 @@ test("Quoted and unquoted signatures and enum members preserve escapes and compu
   const roles = new Map();
   for (const { name, node } of query.captures(root)) {
     if (
-      ["key", "x", "run", "Red", "Blue", "Light", "\\n"].includes(node.text)
+      ["key", "x", "run", "#call", "Red", "Blue", "Light", "\\n"].includes(
+        node.text,
+      )
     ) {
       roles.set(node.startIndex, [node.text, name]);
     }
@@ -295,6 +306,7 @@ test("Quoted and unquoted signatures and enum members preserve escapes and compu
       ["key", "variable.member"],
       ["x", "variable.member"],
       ["run", "function.method"],
+      ["#call", "function.method"],
       ["key", "variable"],
       ["Red", "constant"],
       ["Blue", "constant"],
@@ -303,6 +315,99 @@ test("Quoted and unquoted signatures and enum members preserve escapes and compu
       ["Blue", "constant"],
     ],
   );
+});
+
+test("keywords and parameter names take the role of the construct that owns them", () => {
+  const parser = createParser();
+  const query = new Parser.Query(language, language.HIGHLIGHTS_QUERY);
+  for (const [source, word, expected] of [
+    ["const x = y;", "const", "keyword"],
+    ["const enum E {}", "const", "keyword.modifier"],
+    ["function f<const T>() {}", "const", "keyword.modifier"],
+    ["x as T;", "as", "keyword.operator"],
+    ["type M = { [K in T as K]: T };", "as", "keyword.operator"],
+    ["export as namespace N;", "as", "keyword.import"],
+    ["export as namespace N;", "namespace", "keyword.import"],
+    ["namespace N {}", "namespace", "keyword.import"],
+    ["type F = new () => T;", "new", "keyword.type"],
+    ["interface I { new (): T }", "new", "keyword.type"],
+    ["new C();", "new", "keyword.operator"],
+    ["x ? y : z;", ":", "operator"],
+    ["type C = A extends B ? X : Y;", ":", "operator"],
+    ["class C { export x }", "export", "keyword.modifier"],
+    ["({ const enum: 1 });", "const", "keyword.modifier"],
+    ["type O = { const enum: T };", "const", "keyword.modifier"],
+    ['import m = require("m");', "require", "keyword.import"],
+    ["declare class C {}", "declare", "keyword.type"],
+    ["class C { declare x: T }", "declare", "keyword.modifier"],
+    ["class C { m(@d x) {} }", "x", "variable.parameter"],
+    ["class C { m(@d x = 1) {} }", "x", "variable.parameter"],
+    ["class C { m(@d ...x) {} }", "x", "variable.parameter"],
+    ["class C { set m(@d x) {} }", "x", "variable.parameter"],
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const captures = query.captures(root);
+    const last = captures.findLast(({ node }) => node.text === word);
+    assert.equal(last?.name, expected, `${source}: ${word}`);
+  }
+});
+
+test("names take the role of the construct that declares, qualifies or refers to them", () => {
+  const parser = createParser();
+  const query = new Parser.Query(language, language.HIGHLIGHTS_QUERY);
+  for (const [source, word, expected] of [
+    ["namespace N {}", "N", "module"],
+    ["namespace M.N {}", "N", "module"],
+    ['declare module "m" {}', "m", "module"],
+    ["export as namespace N;", "N", "module"],
+    ["let x: N.T;", "N", "module"],
+    ["let x: M.N.T;", "N", "module"],
+    ["let x: N.T;", "T", "type"],
+    ["type A = infer T;", "T", "type.definition"],
+    ["type M = { [K in T]: U };", "K", "type.definition"],
+    ["function f(x): x is T {}", "x", "variable.parameter"],
+    ["function f(x): asserts x {}", "x", "variable.parameter"],
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const last = query
+      .captures(root)
+      .findLast(({ node }) => node.text === word);
+    assert.equal(last?.name, expected, `${source}: ${word}`);
+  }
+});
+
+test("the text around an escape keeps the role of the whole name", () => {
+  const parser = createParser();
+  const query = new Parser.Query(language, language.HIGHLIGHTS_QUERY);
+  for (const [source, expected] of [
+    ["({ n\\u0061me: x });", "property"],
+    ["({ n\\u0061me: x } = y);", "property"],
+    ["let { n\\u0061me: x } = y;", "property"],
+    ['import "m" with { n\\u0061me: "x" };', "property"],
+    ['declare module "m" with { n\\u0061me: "x" } {}', "property"],
+    ["class C { n\\u0061me = x }", "variable.member"],
+    ["interface I { n\\u0061me: T }", "variable.member"],
+    ["import.n\\u0061me;", "variable.member"],
+    ["class C { n\\u0061me() {} }", "function.method"],
+    ["interface I { n\\u0061me(): T }", "function.method"],
+    ["x.n\\u0061me();", "function.method.call"],
+    ["x.n\\u0061me``;", "function.method.call"],
+    ["enum E { n\\u0061me }", "constant"],
+    ["namespace n\\u0061me {}", "module"],
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const captures = query.captures(root);
+    assert.deepEqual(
+      ["n", "me"].map(
+        (text) => captures.findLast(({ node }) => node.text === text)?.name,
+      ),
+      [expected, expected],
+      source,
+    );
+  }
 });
 
 test("import phases and module attributes have distinct roles from names and with statements", () => {
@@ -352,6 +457,22 @@ test("built-in types select only the keyword or the standalone type leaf", () =>
     [
       ["number", 0],
       ["intrinsic", 0],
+    ],
+  );
+});
+
+test("built-in references select the keyword leaf", () => {
+  const query = new Parser.Query(language, language.HIGHLIGHTS_QUERY);
+  const source = "class C { m(): this { super.x = this; } }";
+  assert.deepEqual(
+    query
+      .captures(createParser().parse(source).rootNode)
+      .filter(({ name }) => name === "variable.builtin")
+      .map(({ node }) => [node.text, node.isNamed]),
+    [
+      ["this", false],
+      ["super", false],
+      ["this", false],
     ],
   );
 });

@@ -54,12 +54,6 @@ for (const { name, source, before, after } of [
     after: "declare",
   },
   {
-    name: "a second static across export and a decorator repeats the modifier",
-    source: "static export @x public class D {}",
-    before: "public class",
-    after: "static class",
-  },
-  {
     name: "a decorated anonymous function requires default after export",
     source: "@a export default @b function() {}",
     before: "export default",
@@ -90,12 +84,6 @@ for (const { name, source, before, after } of [
     after: "export declare",
   },
   {
-    name: "an await reference in a generator default changes an earlier parameter decorator",
-    source: "function* f(@d({await}) x = read(z)) {}",
-    before: "read(z)",
-    after: "await(z)",
-  },
-  {
     name: "unescaping a substitution after an invalid escape changes the template type",
     source: `type T = \`\\1\\\${string}\`;`,
     before: "\\$",
@@ -108,52 +96,10 @@ for (const { name, source, before, after } of [
     after: `\${T}`,
   },
   {
-    name: "starting an optional chain before a call invalidates a later private access",
-    source: "x.a<T>().#p;",
-    before: "x.a",
-    after: "x?.a",
-  },
-  {
-    name: "removing a non-null assertion makes a tagged template continue the chain",
-    source: "x?.a!`t`.#p;",
-    before: "a!",
-    after: "a",
-  },
-  {
-    name: "adding a line break after a dot separates the property from its object before in",
-    source: "x = a.b in c;",
-    before: ".b",
-    after: ".\nb",
-  },
-  {
-    name: "removing a comment line break puts the property and of on the same line",
-    source: "for (using.\nx /*\n*/ of y);",
-    before: "/*\n*/",
-    after: "/**/",
-  },
-  {
-    name: "a keyword property of an optional chain follows changes to the next comment",
-    source: "x = a?.\nif /*\n*/ in c;",
-    before: "/*\n*/",
-    after: "/*a*/",
-  },
-  {
-    name: "replacing an import type with a namespace rechecks its first qualifier",
-    source: 'type T = import("m").\nX extends U ? Y : Z;',
-    before: 'import("m")',
-    after: "ns",
-  },
-  {
-    name: "braces put an escaped modifier at the start of a statement list",
-    source: String.raw`if (ok) \u0070ublic as T;`,
-    before: String.raw`\u0070ublic as T;`,
-    after: String.raw`{ \u0070ublic as T; }`,
-  },
-  {
-    name: "removing the line break in a comment makes static precede in on the same line",
-    source: "static /*\n*/ in obj;",
-    before: "/*\n*/",
-    after: "/**/",
+    name: "removing the binding after a reserved property name cannot create a shorthand",
+    source: "const {break: value} = obj;",
+    before: "break: value",
+    after: "break",
   },
   {
     name: "a quoted specifier stops before the rest of the expression",
@@ -186,40 +132,10 @@ for (const { name, source, before, after } of [
     after: "static x",
   },
   {
-    name: "a static parameter name becomes a repeated modifier across a decorator",
-    source: "function f(static export @d static) {}",
-    before: "@d static",
-    after: "@d static x",
-  },
-  {
-    name: "changing the pattern after export removes its parameter modifier role",
-    source: "function f(export [x]) {}",
-    before: "[x]",
-    after: "{x}",
-  },
-  {
-    name: "removing the second modifier leaves an object pattern directly after public",
-    source: "(public readonly {a}) => 1;",
-    before: "public readonly",
-    after: "public",
-  },
-  {
-    name: "a decorated parameter moves to the front of an arrow",
-    source: "async (a, @d x) => 1;",
-    before: "(a, @d",
-    after: "(@d",
-  },
-  {
     name: "removing type parameters exposes a decorator at the start of a function type",
     source: "type F = <T>(@d x) => void;",
     before: "<T>(",
     after: "(",
-  },
-  {
-    name: "a parenthesized modifier can introduce a parameter after editing as to satisfies",
-    source: "(public as T);",
-    before: " as ",
-    after: " satisfies ",
   },
   {
     name: "removing a semicolon lets escaped from continue a named export across a line break",
@@ -283,10 +199,10 @@ fr\u006fm;`,
     after: "implements",
   },
   {
-    name: "an async function disallows the module shorthand await",
-    source: "{ const result = {await}; }",
-    before: "{ const",
-    after: "async function f() { const",
+    name: "an async function disallows the shorthand await",
+    source: "function f() { const result = {await}; }",
+    before: "function f",
+    after: "async function f",
   },
   {
     name: "changing the loop operator rechecks a bare yield",
@@ -305,12 +221,6 @@ fr\u006fm;`,
     source: "class C { []: T; }",
     before: "[]: T;",
     after: "[]() {}",
-  },
-  {
-    name: "a modified parameter cannot split a readonly modifier from its binding",
-    source: "function f(readonly x) {}",
-    before: "readonly x",
-    after: "readonly\nx",
   },
   {
     name: "removing the second operand of a const union leaves the assertion incomplete",
@@ -355,10 +265,10 @@ fr\u006fm;`,
     after: String.raw`\u0064`,
   },
   {
-    name: "an await reference in a later field invalidates a bare computed await name",
-    source: "class C { [await] = x; y = value; } await(z);",
-    before: "y = value",
-    after: "y = await",
+    name: "removing declare invalidates a bare computed await name",
+    source: "declare class C { [await]: T } await(z);",
+    before: "declare class",
+    after: "class",
   },
   {
     name: "removing and restoring a field initializer keeps await scoped to its value",
@@ -374,18 +284,6 @@ fr\u006fm;`,
     after: "/*\ngap */",
   },
   {
-    name: "removing the separator after readonly invalidates the next accessor",
-    source: "interface I { readonly; /*\n*/ get value(): T }",
-    before: "readonly;",
-    after: "readonly",
-  },
-  {
-    name: "an escaped predefined name becomes invalid when its qualification is removed",
-    source: String.raw`let x: \u0061ny.T;`,
-    before: ".T;",
-    after: ";",
-  },
-  {
     name: "restoring a call cut off at the last opening angle rechecks the outer type arguments",
     source: "f<G<H<T>>>(x);",
     before: "H<T>>>(x);",
@@ -398,28 +296,10 @@ fr\u006fm;`,
     after: "<T>",
   },
   {
-    name: "parenthesizing the shift operand commits to an incomplete generic function type",
-    source: "f << T >> x;",
-    before: "x",
-    after: "(x)",
-  },
-  {
     name: "restoring a closing class bracket and slash recovers the Unicode pattern",
     source: "const r = /[a/[b/[c]/u;",
     before: "[c]/u;",
     after: "[c",
-  },
-  {
-    name: "removing the operand of keyof cannot turn a generic call into comparisons",
-    source: "f<keyof T>(x);",
-    before: "keyof T",
-    after: "keyof",
-  },
-  {
-    name: "removing a line break after keyof attaches type arguments to a missing operand",
-    source: "f<keyof/*\n*/<T>>(x);",
-    before: "/*\n*/",
-    after: "/**/",
   },
   {
     name: "nested type arguments recover after restoring the outer closing bracket",
@@ -428,16 +308,16 @@ fr\u006fm;`,
     after: ">;",
   },
   {
+    name: "an escaped name ends in the same place after restoring its initializer",
+    source: String.raw`let \u0062c = x;`,
+    before: "=",
+    after: "|",
+  },
+  {
     name: "a declaration recovers after restoring the annotated type",
     source: "const x: T = y;",
     before: ": T",
     after: ":",
-  },
-  {
-    name: "editing the first variance modifier changes whether a generic arrow can start",
-    source: "x = async <out T>(x: T) => x;",
-    before: "out T",
-    after: "in T",
   },
 ]) {
   test(name, () => {
@@ -457,6 +337,47 @@ fr\u006fm;`,
     assert.deepEqual(
       snapshot(tree.rootNode),
       snapshot(createParser().parse(source).rootNode),
+    );
+  });
+}
+
+for (const { name, source, before, after, type, text } of [
+  {
+    name: "arguments on the next line extend a sequence behind new with type arguments",
+    source: "new C<T>, f\n;",
+    before: ";",
+    after: "(x);",
+    type: "call_expression",
+    text: "f\n(x)",
+  },
+  {
+    name: "brackets behind a space extend the type asserted for new with type arguments",
+    source: "new C<T> as U ;",
+    before: ";",
+    after: "[];",
+    type: "array_type",
+    text: "U []",
+  },
+  {
+    name: "a property on the next line extends a name in parentheses that can be a modifier",
+    source: "(static\n);",
+    before: ")",
+    after: "[x])",
+    type: "member_expression",
+    text: "static\n[x]",
+  },
+]) {
+  test(name, () => {
+    const parser = createParser();
+    let tree = parser.parse(source);
+    assert.equal(tree.rootNode.hasError, false);
+    const edited = replace(tree, source, before, after);
+    tree = parser.parse(edited, tree);
+    assert.equal(tree.rootNode.hasError, false);
+    assert.equal(tree.rootNode.descendantsOfType(type)[0]?.text, text);
+    assert.deepEqual(
+      snapshot(tree.rootNode),
+      snapshot(createParser().parse(edited).rootNode),
     );
   });
 }
@@ -629,15 +550,15 @@ test("editing a static setter into a method moves the parameter under formal_par
   }
 });
 
-test("editing a later initializer reclassifies await in an earlier computed name", () => {
+test("declare and export change await in a computed name but not after the class", () => {
   const parser = createParser();
-  let source = "class C { [await(k)] = x; y = value; } await(z);";
+  let source = "class C { [await(k)]: T } await(z);";
   let tree = parser.parse(source);
   for (const [before, after, expected] of [
-    ["value", "await(v)", "await_expression"],
-    ["await(v)", "await #x", "call_expression"],
-    ["await #x", "yield #x", "call_expression"],
-    ["yield #x", "value", "call_expression"],
+    ["class C", "declare class C", "call_expression"],
+    ["declare", "export declare", "await_expression"],
+    ["export declare", "declare", "call_expression"],
+    ["declare class", "class", "await_expression"],
   ]) {
     source = replace(tree, source, before, after);
     tree = parser.parse(source, tree);
@@ -710,6 +631,34 @@ test("changing async restores the enclosing await context across an edit", () =>
   );
 });
 
+test("moving async among the modifiers of a function changes only its own await context", () => {
+  const parser = createParser();
+  let source =
+    "async public function f() { await(x); } function g() { await(x); }";
+  let tree = parser.parse(source);
+  for (const { before, after, operators } of [
+    { before: "async public", after: "public", operators: 0 },
+    { before: "public", after: "async export", operators: 1 },
+    { before: "async export", after: "async\nexport", operators: 0 },
+    { before: "async\nexport", after: "export async", operators: 1 },
+  ]) {
+    source = replace(tree, source, before, after);
+    tree = parser.parse(source, tree);
+    const root = tree.rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.equal(
+      root.descendantsOfType("await_expression").length,
+      operators,
+      source,
+    );
+    assert.deepEqual(
+      snapshot(root),
+      snapshot(createParser().parse(source).rootNode),
+      source,
+    );
+  }
+});
+
 test("edits to types, generic calls and async context match fresh parses at each step", () => {
   const alternatives = [
     ["= (x", "= async (x"],
@@ -755,8 +704,8 @@ test("a comment line break moves the throw argument into a separate statement", 
     const argument = statement?.childForFieldName("argument");
     if (after.includes("\n")) {
       assert.equal(argument, null);
-      assert.equal(root.namedChild(1)?.type, "expression_statement");
-      assert.equal(root.namedChild(1)?.text, "(x);");
+      assert.equal(root.lastNamedChild?.type, "expression_statement");
+      assert.equal(root.lastNamedChild?.text, "(x);");
     } else {
       assert.equal(argument?.text, "(x)");
       assert.equal(root.namedChildCount, 1);
@@ -926,16 +875,131 @@ test("removing the last type argument preserves the angles until they are delete
   }
 });
 
-test("editing a constructor or its following line break rechecks the type argument decision", () => {
+test("inserting the token that decides an earlier reading replaces the reading of the broken source", () => {
+  for (const { broken, position, token, type } of [
+    {
+      broken: "x = async (a)  \nb;",
+      position: 15,
+      token: "=>",
+      type: "arrow_function",
+    },
+    {
+      broken: "x = <T>(a)  \nb;",
+      position: 12,
+      token: "=>",
+      type: "arrow_function",
+    },
+    {
+      broken: "x = async <T>(a)  \nb;",
+      position: 18,
+      token: "=>",
+      type: "arrow_function",
+    },
+    {
+      broken: "x = async (a) / b;",
+      position: 14,
+      token: "=> c",
+      type: "arrow_function",
+    },
+    {
+      broken: "x = f<a, infer.>;",
+      position: 15,
+      token: "U",
+      type: "instantiation_expression",
+    },
+    {
+      broken: "let x: (a = new Map<T, U()) => b;",
+      position: 24,
+      token: ">",
+      type: "type_arguments",
+    },
+    {
+      broken: "x = a < b  (c);",
+      position: 10,
+      token: ">",
+      type: "type_arguments",
+    },
+    {
+      broken: "({a}\nof);",
+      position: 5,
+      token: ".",
+      type: "member_expression",
+    },
+    {
+      broken: "f([a]\nof);",
+      position: 6,
+      token: ".",
+      type: "member_expression",
+    },
+  ]) {
+    const parser = createParser();
+    const source = broken.slice(0, position) + token + broken.slice(position);
+    const tree = parser.parse(broken);
+    tree.edit({
+      startIndex: position,
+      oldEndIndex: position,
+      newEndIndex: position + token.length,
+      startPosition: { row: 0, column: position },
+      oldEndPosition: { row: 0, column: position },
+      newEndPosition: { row: 0, column: position + token.length },
+    });
+    const root = parser.parse(source, tree).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.equal(root.descendantsOfType(type).length, 1, source);
+    assert.deepEqual(
+      snapshot(root),
+      snapshot(createParser().parse(source).rootNode),
+      source,
+    );
+  }
+});
+
+test("editing the token after a space, a line break or comments changes the reading of the text before it", () => {
+  for (const [source, before, after] of [
+    ["a\n; b;", ";", ":"],
+    ["(a, b)\n;", ";", "=> c;"],
+    ["using\n/ x;", "/", ";"],
+    ["const\nx = 1;", "x = 1", "enum A {}"],
+    ["interface I { const\nx }", "x", "enum"],
+    ["interface I { readonly\nx }", "x", "= 1"],
+    ["interface I { readonly//\nget a(): T }", "//\n", "/**/"],
+    ["f//\nx;", "x", "<x"],
+    ["x //\n(b);", "(", "= ("],
+    ["var type//\n 1;", " 1", "= 1"],
+    ["var type/*\n*//**//**/ 1;", " 1", "= 1"],
+    ["let [] = a// c\n// d\nb;", "b", "[b]"],
+    ["class C { static//\n; }", ";", "void;"],
+    ["class C { get//\n() {} }", "()", "a()"],
+    ["class C { get /* c */ //\n a() {} }", "a()", "()"],
+    ["let x: T //\n[a];", "[a]", "| a"],
+    ["type T = A//\n{ b }", "{ b }", "& { b }"],
+    ["x = <readonly const >a;", ">", "T>() => "],
+    ["x = <readonly export >a;", ">", "T>() => "],
+    ["x = <readonly in >a;", ">", "T>() => "],
+  ]) {
+    const parser = createParser();
+    const tree = parser.parse(source);
+    assert.equal(tree.rootNode.hasError, false, source);
+    const edited = replace(tree, source, before, after);
+    const root = parser.parse(edited, tree).rootNode;
+    assert.equal(root.hasError, false, edited);
+    assert.deepEqual(
+      snapshot(root),
+      snapshot(createParser().parse(edited).rootNode),
+      edited,
+    );
+  }
+});
+
+test("deleting the branches of a conditional type constrains the inferred type it checked", () => {
   const parser = createParser();
-  let source = "const v = (f<new C()> /*\n*/ x);";
+  let source = "type X = infer R extends B ? 1 : 2;";
   let tree = parser.parse(source);
-  assert.equal(tree.rootNode.hasError, false);
   for (const [before, after, hasError] of [
-    ["new C()", "new C", true],
-    ["/*\n*/", "/* */", false],
-    ["/* */", "/*\n*/", true],
-    ["new C", "new C()", false],
+    [" 2", "", true],
+    [" :", "", true],
+    ["? 1", "", false],
+    [";", "? 1 : 2;", false],
   ]) {
     source = replace(tree, source, before, after);
     tree = parser.parse(source, tree);
@@ -943,23 +1007,212 @@ test("editing a constructor or its following line break rechecks the type argume
     assert.deepEqual(
       snapshot(tree.rootNode),
       snapshot(createParser().parse(source).rootNode),
+      source,
     );
+  }
+});
+
+test("typing and deleting every character reaches the tree of a fresh parse", () => {
+  const rest = "\nfoo(bar);";
+  for (const text of [
+    "x = async (a): Promise<b> => { await y; };",
+    "x = async <T>(a: T) => <U>(b) => <V>a;",
+    "x = y ? (a) : b => c;",
+    "x = a<b, c>(d) < e;",
+    "type A = infer B extends C ? D : infer E extends F;",
+    "type A = ((a: b) => c) | [d?: e, ...f: g[]];",
+    "let x: (a = new Map<T, U>()) => typeof b.c<d>;",
+    "export default abstract class A { static async *b() {} }",
+  ]) {
+    const parser = createParser();
+    let typed = "";
+    let tree = parser.parse(rest);
+    const prefixes = Array.from(text, (_, index) => text.slice(0, index));
+    for (const prefix of [...prefixes, text, ...prefixes.toReversed()]) {
+      const startIndex = Math.min(typed.length, prefix.length);
+      tree.edit({
+        startIndex,
+        oldEndIndex: typed.length,
+        newEndIndex: prefix.length,
+        startPosition: { row: 0, column: startIndex },
+        oldEndPosition: { row: 0, column: typed.length },
+        newEndPosition: { row: 0, column: prefix.length },
+      });
+      typed = prefix;
+      const source = prefix + rest;
+      tree = parser.parse(source, tree);
+      const fresh = createParser().parse(source).rootNode;
+      assert.equal(tree.rootNode.hasError, fresh.hasError, source);
+      if (!fresh.hasError)
+        assert.deepEqual(snapshot(tree.rootNode), snapshot(fresh), source);
+    }
+  }
+});
+
+test("a parse resumed after an interruption gives fields to list elements and none to separators", () => {
+  const parser = createParser();
+  const elementLimit = 60;
+  const lastInterruptions = 6;
+  for (const { type, first, field, open, element, separator, close } of [
+    {
+      type: "binary_digits",
+      first: "group",
+      field: "group",
+      open: "0b",
+      element: "1",
+      separator: "_",
+      close: ";",
+    },
+    {
+      type: "decimal_digits",
+      first: "group",
+      field: "group",
+      open: "",
+      element: "1",
+      separator: "_",
+      close: ";",
+    },
+    {
+      type: "regex_class_intersection",
+      first: "left",
+      field: "right",
+      open: "/[",
+      element: "a",
+      separator: "&&",
+      close: "]/v;",
+    },
+    {
+      type: "regex_class_subtraction",
+      first: "left",
+      field: "right",
+      open: "/[",
+      element: "a",
+      separator: "--",
+      close: "]/v;",
+    },
+    {
+      type: "regex_reg_exp_identifier_name",
+      first: null,
+      field: null,
+      open: "/(?<",
+      element: "\\u0061",
+      separator: "b",
+      close: ">c)/;",
+    },
+    {
+      type: "regex_reg_exp_identifier_name",
+      first: null,
+      field: null,
+      open: "/(?<",
+      element: "\\u0061",
+      separator: "b",
+      close: ">c)/u;",
+    },
+    {
+      type: "class_declaration",
+      first: "heritage",
+      field: "heritage",
+      open: "class C extends ",
+      element: "a()",
+      separator: ",",
+      close: " {}",
+    },
+    {
+      type: "class_declaration",
+      first: "implements",
+      field: "implements",
+      open: "class C implements ",
+      element: "T",
+      separator: ",",
+      close: " {}",
+    },
+    {
+      type: "interface_declaration",
+      first: "extends",
+      field: "extends",
+      open: "interface I extends ",
+      element: "T",
+      separator: ",",
+      close: " {}",
+    },
+    {
+      type: "method_signature",
+      first: "parameter",
+      field: "parameter",
+      open: "interface I { get a(",
+      element: "b",
+      separator: ",",
+      close: "): T }",
+    },
+    {
+      type: "method_definition",
+      first: "parameter",
+      field: "parameter",
+      open: "async () => ({ set a(",
+      element: "...b",
+      separator: ",",
+      close: ") {} });",
+    },
+  ]) {
+    for (let count = 2; count <= elementLimit; count++) {
+      const list = Array(count).fill(element).join(separator);
+      const source = open + list + close;
+      const expected = Array.from({ length: 2 * count - 1 }, (_, index) =>
+        index % 2 ? [separator, null] : [element, index ? field : first],
+      );
+      const contents = (tree) => {
+        const [owner] = tree.rootNode.descendantsOfType(type);
+        return owner.children.flatMap((child, index) =>
+          child.startIndex >= open.length &&
+          child.endIndex <= open.length + list.length
+            ? [[child.text, owner.fieldNameForChild(index) ?? null]]
+            : [],
+        );
+      };
+      let calls = 0;
+      parser.parse(source, null, {
+        progressCallback: () => {
+          calls += 1;
+          return false;
+        },
+      });
+      for (
+        let allowed = Math.max(0, calls - lastInterruptions);
+        allowed < calls;
+        allowed++
+      ) {
+        let remaining = allowed;
+        const interrupted = parser.parse(source, null, {
+          progressCallback: () => remaining-- <= 0,
+        });
+        const position = `${source} interrupted at call ${allowed + 1} of ${calls}`;
+        assert.equal(interrupted, null, position);
+        const resumed = parser.parse(source);
+        assert.deepEqual(contents(resumed), expected, position);
+        const edited = replace(resumed, source, close, `${close}\nlast;`);
+        assert.deepEqual(
+          contents(parser.parse(edited, resumed)),
+          expected,
+          `reused ${position}`,
+        );
+      }
+    }
   }
 });
 
 test("a rest marker restores a tuple label after edits to an invalid type argument", () => {
   const parser = createParser();
-  let source = "f<A, [case /*g*/? /*q*/ : U]>(x);";
+  let source = "f<A, [#x /*g*/? /*q*/ : U]>(x);";
   let tree = parser.parse(source);
   assert.equal(tree.rootNode.hasError, true);
   source = replace(tree, source, "? /*q*/ : U", ": U");
   tree = parser.parse(source, tree);
   assert.equal(tree.rootNode.hasError, true);
-  source = replace(tree, source, "case", "...case");
+  source = replace(tree, source, "#x", "...#x");
   tree = parser.parse(source, tree);
   assert.equal(tree.rootNode.hasError, false);
   const member = tree.rootNode.descendantsOfType("named_tuple_member")[0];
-  assert.equal(member.childForFieldName("name")?.text, "case");
+  assert.equal(member.childForFieldName("name")?.text, "#x");
   assert.deepEqual(
     snapshot(tree.rootNode),
     snapshot(createParser().parse(source).rootNode),

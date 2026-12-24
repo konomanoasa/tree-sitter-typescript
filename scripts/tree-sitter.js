@@ -204,11 +204,11 @@ const punctuators = [
 const punctuation = {
   "(": "CALL",
   "=": "ASSIGN",
-  ",": "COMMA",
   "[": "BRACKET",
   "{": "BRACE",
   "*": "STAR",
   "/": "DIVIDE",
+  "`": "TEMPLATE",
 };
 
 export function tokenName({ name, value }) {

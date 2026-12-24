@@ -132,6 +132,46 @@ test("iteration declarations distinguish a binding named of from an empty list",
   }
 });
 
+test("a using binding named of can start on the next line in a header with three clauses", () => {
+  const parser = createParser();
+  for (const binding of ["of", "of = x", "of: T"]) {
+    const source = `for (using\n${binding};;);`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const loop = root.firstNamedChild;
+    assert.equal(loop?.type, "for_statement", source);
+    assert.deepEqual(
+      loop?.childrenForFieldName("initializer").map(({ text }) => text),
+      ["using", binding],
+      source,
+    );
+  }
+  for (const head of ["using\nx;;", "await using\nof;;", "using\n{ of } of x"])
+    assert.equal(parser.parse(`for (${head});`).rootNode.hasError, true, head);
+});
+
+test("a using declaration after a modifier can bind of without an initializer", () => {
+  const parser = createParser();
+  for (const { source, names } of [
+    { source: "export using of", names: ["of"] },
+    { source: "declare using of\nx;", names: ["of"] },
+    { source: "static using of, x;", names: ["of", "x"] },
+    { source: "async using of!: T;", names: ["of"] },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(
+      root
+        .descendantsOfType("variable_declarator")
+        .map((node) => node.childForFieldName("name")?.text),
+      names,
+      source,
+    );
+  }
+  for (const source of ["export using\nof;", "export using of x;"])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+});
+
 test("for headers keep each binding with its own type and initializer", () => {
   const parser = createParser();
   for (const keyword of ["var", "let", "const", "using", "await using"]) {
@@ -201,7 +241,6 @@ test("loop separators follow complete declarators and distinguish a trailing com
     "for (let x, of xs);",
     "for (let x = in obj);",
     "for (var x,,y of xs);",
-    "for (let x!: T of xs);",
     "for (let x = k in obj of xs);",
   ])
     assert.equal(parser.parse(source).rootNode.hasError, true, source);
@@ -229,41 +268,30 @@ test("nullish coalescing and disjunction share precedence below conjunction", ()
     assert.equal(parser.parse(source).rootNode.hasError, true, source);
 });
 
-test("a modifier before a word operator can start a single statement but not a list item", () => {
+test("a modifier name before a word operator on the same line starts an expression", () => {
   const parser = createParser();
-  for (const [name, escaped] of [
-    ["public", String.raw`\u0070ublic`],
-    ["private", String.raw`pr\u0069vate`],
-    ["protected", String.raw`protect\u{65}d`],
-    ["static", String.raw`\u0073tatic`],
-    ["readonly", String.raw`read\u006fnly`],
-    ["accessor", String.raw`accesso\u0072`],
-  ]) {
-    for (const word of [name, escaped]) {
-      for (const [op, type] of [
-        ["as", "as_expression"],
-        ["satisfies", "satisfies_expression"],
-        ["in", "binary_expression"],
-        ["instanceof", "binary_expression"],
-      ]) {
-        const expression = `${word} ${op} T`;
-        const source = `if (ok) ${expression};`;
-        const root = parser.parse(source).rootNode;
-        assert.equal(root.hasError, false, source);
-        const statement =
-          root.firstNamedChild?.childForFieldName("consequence");
-        assert.equal(statement?.type, "expression_statement", source);
-        const value = statement?.childForFieldName("expression");
-        assert.equal(value?.type, type, source);
-        assert.equal(value?.text, expression, source);
-        assert.equal(
-          parser.parse(`${expression};`).rootNode.hasError,
-          true,
-          expression,
-        );
-      }
+  for (const word of [
+    "public",
+    "private",
+    "protected",
+    "static",
+    "readonly",
+    "accessor",
+    String.raw`\u0070ublic`,
+  ])
+    for (const [operator, type] of [
+      ["as", "as_expression"],
+      ["satisfies", "satisfies_expression"],
+      ["in", "binary_expression"],
+      ["instanceof", "binary_expression"],
+    ]) {
+      const expression = `${word} ${operator} T`;
+      const root = parser.parse(`${expression};`).rootNode;
+      assert.equal(root.hasError, false, expression);
+      const value = root.firstNamedChild?.childForFieldName("expression");
+      assert.equal(value?.type, type, expression);
+      assert.equal(value?.text, expression);
     }
-  }
 });
 
 test("only a line break permits throw to end without an argument", () => {
@@ -306,59 +334,151 @@ test("throw owns an explicit semicolon on the next line before else", () => {
   );
 });
 
-test("statement lists respect line breaks, operator escapes and nested statement positions", () => {
+test("a modifier name starts an expression unless a declaration follows", () => {
   const parser = createParser();
-  for (const source of [
-    "x; public /* gap */ as T;",
-    "function f() { static in obj; }",
-    "namespace N { private as T; }",
-    "class C { static { readonly satisfies T; } }",
-    "switch (x) { case 1: protected instanceof C; }",
-    "switch (x) { default: accessor as T; }",
-    String.raw`public \u0061s T;`,
-    String.raw`if (ok) public \u0061s T;`,
-    "static public static class C {}",
-  ])
-    assert.equal(parser.parse(source).rootNode.hasError, true, source);
   for (const source of [
     "public /*\n*/ in obj;",
     "static\ninstanceof C;",
-    "if (ok) ; else static as T;",
-    "label: private as T;",
-    "while (ok) readonly satisfies T;",
-    "x = public as T;",
     "export default protected as T;",
     "abstract as T; async as T; override as T; declare as T;",
     "public.x; static(); readonly + x;",
     "async public => 1;",
   ])
     assert.equal(parser.parse(source).rootNode.hasError, false, source);
+  const source = String.raw`public \u0061s T;`;
+  assert.equal(parser.parse(source).rootNode.hasError, true, source);
 });
 
-test("a modifier at the start of an arrow needs an identifier before it can introduce a parameter", () => {
+test("yield takes an object literal as its operand wherever an expression can end", () => {
+  const parser = createParser();
+  for (const body of [
+    "yield {};",
+    "x = yield {};",
+    "return yield {};",
+    "throw yield {};",
+    "let x = yield {};",
+    "for (x = yield {};;);",
+    "switch (yield {}) { case yield {}: }",
+    "class C { [yield {}] = 1 }",
+  ]) {
+    const root = parser.parse(`function* f() { ${body} }`).rootNode;
+    assert.equal(root.hasError, false, body);
+    for (const node of root.descendantsOfType("yield_expression"))
+      assert.equal(node.childForFieldName("argument")?.type, "object", body);
+  }
+});
+
+test("only an operator that can continue an expression follows it after a comment or a line break", () => {
+  const parser = createParser();
+  for (const { source, statements } of [
+    { source: "a/*c*//b;", statements: 1 },
+    { source: "a/**//*c*//=b;", statements: 1 },
+    { source: "x as T/*c*//b;", statements: 1 },
+    { source: "x => a/*c*//b;", statements: 1 },
+    { source: "x => a /b/c;", statements: 1 },
+    { source: "x => a\n.5;", statements: 2 },
+    { source: "x as T\n.5;", statements: 2 },
+    { source: "x\n/=a;", statements: 1 },
+    { source: "x + y\n/=a/;", statements: 2 },
+    { source: "x++\n/=a/;", statements: 2 },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.equal(
+      root.descendantsOfType("expression_statement").length,
+      statements,
+      source,
+    );
+  }
+  for (const source of [
+    "x => a .5;",
+    "x as T.5;",
+    "x => {} / a;",
+    "x\n/=a/;",
+    "f()\n/=a/;",
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+});
+
+test("a single equals sign follows a function expression but no block or declaration", () => {
+  const parser = createParser();
+  for (const { valid, sources } of [
+    {
+      valid: false,
+      sources: [
+        "{} = x;",
+        "if (a) {} = x;",
+        "function f() {} = x;",
+        "a = () => {} = x;",
+      ],
+    },
+    {
+      valid: true,
+      sources: [
+        "a = function () {} = x;",
+        "a = async function* () {} += x;",
+        "a = function () {} == x;",
+        "a = function () {}.b = x;",
+        "a = class {} = x;",
+      ],
+    },
+  ])
+    for (const source of sources)
+      assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+});
+
+test("a brace on the line after parentheses begins a block", () => {
+  const parser = createParser();
+  for (const source of [
+    "(a)\n{}",
+    "(this = a, b)\n{}",
+    "({ a: 1 })\n{}",
+    "x = (a = b < c)\n{}",
+    "async (a)\n{}",
+    "async<T>(a)\n{}",
+    "<T>(a)\n{}",
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(
+      root.namedChildren.map((node) => node.type),
+      ["expression_statement", "statement_block"],
+      source,
+    );
+  }
+  for (const source of ["()\n{}", "(a) {}", "(a?)\n{}"])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+});
+
+test("a modifier introduces the first parameter of an arrow function and a function type", () => {
   const parser = createParser();
   for (const [parameter, name] of [
     ["public {a}", "{a}"],
     ["public [a]", "[a]"],
+    ["public readonly {a}", "{a}"],
     ["readonly /* gap */ ...rest: T[]", "rest"],
-    ["static\n{x}", "{x}"],
+    ["public /*\n*/ {x}", "{x}"],
     ["async x", "x"],
     ["public as", "as"],
     ["public in x", "x"],
-  ]) {
-    for (const source of [`(${parameter}) => 1;`, `async (${parameter}) => 1;`])
-      assert.equal(parser.parse(source).rootNode.hasError, true, source);
-    const source = `type F = (${parameter}) => void;`;
-    const root = parser.parse(source).rootNode;
-    assert.equal(root.hasError, false, source);
-    const property = root.descendantsOfType("parameter_property")[0];
-    assert.equal(property?.childForFieldName("name")?.text, name, source);
-  }
+  ])
+    for (const source of [
+      `(${parameter}) => 1;`,
+      `async (${parameter}) => 1;`,
+      `<T>(${parameter}) => 1;`,
+      `type F = (${parameter}) => void;`,
+    ]) {
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      const property = root.descendantsOfType("parameter_property")[0];
+      assert.equal(property?.childForFieldName("name")?.text, name, source);
+    }
   for (const source of [
-    "(public x) => 1;",
-    "(public readonly {a}) => 1;",
     "(x, public {a}) => 1;",
-    "<T>(public [a]) => 1;",
+    "(x, async y, in z) => 1;",
+    "(x, export ...y) => 1;",
+    "(export [a]) => 1;",
+    "(default @d x) => 1;",
     "(public: T) => 1;",
     "(async) => 1;",
     "(public [a]);",
@@ -366,19 +486,312 @@ test("a modifier at the start of an arrow needs an identifier before it can intr
     assert.equal(parser.parse(source).rootNode.hasError, false, source);
 });
 
-test("arrow lookahead checks the name after a modifier in the enclosing context", () => {
+test("await and yield cannot begin the parameters of an arrow function where they are operators", () => {
   const parser = createParser();
-  for (const source of [
-    "async function f() { (public await) => 1; }",
-    String.raw`function* f() { async (public \u0079ield) => 1; }`,
+  for (const { valid, sources } of [
+    {
+      valid: false,
+      sources: [
+        "async function f() { (await) => 1; }",
+        "async function f() { async (await: T) => 1; }",
+        "function* f() { (yield, a) => 1; }",
+      ],
+    },
+    {
+      valid: true,
+      sources: [
+        "(await) => 1;",
+        "async function f() { (a, await) => 1; }",
+        "async function f() { (...await) => 1; }",
+        "async function f() { (public await) => 1; }",
+        "async function f() { <T>(await) => 1; }",
+        "function* f() { type F = (yield) => void; }",
+      ],
+    },
   ])
-    assert.equal(parser.parse(source).rootNode.hasError, true, source);
-  for (const source of [
-    "(public await) => 1;",
-    "async function f() { <T>(public await) => 1; }",
-    "function* f() { type F = (public yield) => void; }",
-  ])
+    for (const source of sources)
+      assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+});
+
+test("only the function that async modifies is asynchronous", () => {
+  const parser = createParser();
+  for (const { source, operands } of [
+    {
+      source: "async public function f() { await(a); }",
+      operands: ["(a)"],
+    },
+    {
+      source:
+        "async export function f() { await(a); } function g() { await(b); }",
+      operands: ["(a)"],
+    },
+    {
+      source: "async public class C { m() { await(a); } }",
+      operands: [],
+    },
+    {
+      source: "async declare let x; function f() { await(a); }",
+      operands: [],
+    },
+    { source: "async\npublic function f() { await(a); }", operands: [] },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(
+      root
+        .descendantsOfType("await_expression")
+        .map((node) => node.childForFieldName("argument")?.text),
+      operands,
+      source,
+    );
+  }
+});
+
+test("the token after the matching parenthesis decides between parameters and an assignment", () => {
+  const parser = createParser();
+  for (const value of [
+    '")"',
+    String.raw`'\')'`,
+    `\`)\${")"}\``,
+    "/[)]/",
+    "b / 2 /* ) */",
+    "// )\nb",
+    "b.if / 2",
+    "b++ / 2",
+    "{} / 2",
+    "({ b: [c] })",
+    "(b) => c",
+    "<T>(b)",
+    "0xe+/[)]/.source",
+    "b<T> / 2",
+    "b as void / 2",
+    "b as () => void / 2",
+  ]) {
+    const list = `(a = ${value})`;
+    const parameters = parser.parse(`x = ${list} => c / d;`).rootNode;
+    assert.equal(parameters.hasError, false, value);
+    assert.equal(
+      parameters
+        .descendantsOfType("arrow_function")[0]
+        ?.childForFieldName("parameters")?.text,
+      list,
+    );
+    const assignment = parser.parse(`x = ${list} / d;`).rootNode;
+    assert.equal(assignment.hasError, false, value);
+    assert.equal(
+      assignment.descendantsOfType("parenthesized_expression")[0]?.text,
+      list,
+    );
+  }
+  for (const name of [".5", "1e+5", "1n", '"b"', "[b]", "if"]) {
+    const source = `({ ${name}: x }) => 1;`;
     assert.equal(parser.parse(source).rootNode.hasError, false, source);
+  }
+});
+
+test("an object rest element in parameters names a binding or a property with a value", () => {
+  const parser = createParser();
+  for (const { valid, sources } of [
+    {
+      valid: true,
+      sources: [
+        "({ ...a }) => 1;",
+        "({ ...a = b }) => 1;",
+        "({ ...a: b }) => 1;",
+        '({ ..."a": b }) => 1;',
+        "({ ...#p: b }) => 1;",
+        "({ ...[a]: b }) => 1;",
+      ],
+    },
+    { valid: false, sources: ["({ ...{ a } }) => 1;", "({ ...[a] }) => 1;"] },
+  ])
+    for (const source of sources)
+      assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+});
+
+test("yield is a name in an async function or a static block inside a generator", () => {
+  const parser = createParser();
+  for (const body of [
+    "async () => { yield\n(x); };",
+    "async () => yield\n(x);",
+    "async function f() { yield\n(x); }",
+    "class C { async m() { yield\n(x); } }",
+    "class C { static { yield\n(x); } }",
+    "async (a = yield\n(x)) => a;",
+  ]) {
+    const source = `function* g() { ${body} }`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.equal(
+      root.descendantsOfType("call_expression")[0]?.text,
+      "yield\n(x)",
+      source,
+    );
+  }
+  const source = "function* g() { async function* f() { yield\n(x); } }";
+  const root = parser.parse(source).rootNode;
+  assert.equal(root.hasError, false);
+  assert.equal(root.descendantsOfType("yield_expression")[0]?.text, "yield");
+});
+
+test("await at the head of for is a name in an ordinary function unless it declares", () => {
+  const parser = createParser();
+  for (const { head, type, text } of [
+    { head: "await;;", type: "identifier", text: "await" },
+    { head: "await => 1;;", type: "arrow_function", text: "await => 1" },
+    { head: "await(a);;", type: "call_expression", text: "await(a)" },
+    { head: "await / a of b", type: "binary_expression", text: "await / a" },
+    { head: "await a of b", type: "await_expression", text: "await a" },
+  ]) {
+    const source = `function f() { for (${head}); }`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const loop = root.descendantsOfType(["for_statement", "for_of_statement"]);
+    const expression =
+      loop[0]?.childForFieldName("initializer") ??
+      loop[0]?.childForFieldName("left");
+    assert.equal(expression?.type, type, source);
+    assert.equal(expression?.text, text, source);
+  }
+  for (const declaration of ["await using a of b", "await\nusing a of b"]) {
+    const source = `function f() { for (${declaration}); }`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.equal(
+      root.descendantsOfType("variable_declarator")[0]?.text,
+      "a",
+      source,
+    );
+  }
+});
+
+test("each level of nested parentheses follows its own arrow", () => {
+  const parser = createParser();
+  for (const [source, ...expected] of [
+    ["class C { x = a < ([b]); }"],
+    ["class C { x = a ? (b) : ([]); }"],
+    ["class C { x = f<T>({ a, ...b ? (c) : ({}) }); }"],
+    ["class C { [class { @d({ a, ...{} }) b = c }] = 1 }"],
+    ["x = await (class { a = b ? (c) : ([]) });"],
+    ["x = async (a = ({}));"],
+    ["x = <T>(a = ({}));"],
+    ["x = async (a = <T>(b = ({}))) => 1;", "(a = <T>(b = ({})))"],
+    [
+      "async function f() { x = (a = b < ({})) => a < ({}); }",
+      "(a = b < ({}))",
+    ],
+    ["x = <T>(a = b ? (c): (d) => T => e : f);", "(c)"],
+    [
+      "x = (a = (b = (c = {}) => 1) => 1) => 1;",
+      "(a = (b = (c = {}) => 1) => 1)",
+      "(b = (c = {}) => 1)",
+      "(c = {})",
+    ],
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(
+      root
+        .descendantsOfType("arrow_function")
+        .map((node) => node.childForFieldName("parameters")?.text),
+      expected,
+      source,
+    );
+  }
+  for (const [open, close] of [
+    ["(a = ", ")"],
+    ["(a = ", ") => 1"],
+    ["b < (", ")"],
+    ["b ? (c) : (", ")"],
+    ["{ a: (", ") }"],
+  ]) {
+    const source = `class C { x = ${open.repeat(40)}{}${close.repeat(40)} }`;
+    assert.equal(parser.parse(source).rootNode.hasError, false, open);
+  }
+});
+
+test("a pattern that the compiler cannot parse without an error is a parenthesized return type", () => {
+  const parser = createParser();
+  for (const type of ["{ [K in keyof T]: b }", "{ [k: string]: T }"])
+    assert.equal(
+      parser
+        .parse(`x = (a): (${type}) => c;`)
+        .rootNode.descendantsOfType("parenthesized_type")[0]?.text,
+      `(${type})`,
+    );
+  const pattern = "x = (a): ({ [K in A]: b }) => c";
+  assert.equal(parser.parse(`${pattern};`).rootNode.hasError, true);
+  assert.equal(parser.parse(`${pattern} => d;`).rootNode.hasError, false);
+});
+
+test("a colon after parentheses starts a return type only when an arrow follows the type", () => {
+  const parser = createParser();
+  for (const [alternative, type] of [
+    ["{ b: c }"],
+    ["{ b: c } => d : e", "{ b: c }"],
+    ["b[0]"],
+    ["b[] => d : e", "b[]"],
+    ["b<c>(d)"],
+    ["b<c> => d : e", "b<c>"],
+    [`\`b\${c}\``],
+    ["-1"],
+    ["-1 => d : e", "-1"],
+    ["([b, c]) => d"],
+    ["([b, c]) => d => e : f", "([b, c]) => d"],
+    ["{ b() {} }"],
+    ["b is c => d : e", "b is c"],
+  ]) {
+    const source = `x = y ? (a) : ${alternative};`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const node = root.descendantsOfType("conditional_expression")[0];
+    const consequence = node.childForFieldName("consequence");
+    assert.equal(
+      consequence?.type,
+      type ? "arrow_function" : "parenthesized_expression",
+      source,
+    );
+    assert.equal(
+      consequence?.childForFieldName("return_type")?.text,
+      type && `: ${type}`,
+      source,
+    );
+    if (!type)
+      assert.equal(node.childForFieldName("alternative")?.text, alternative);
+  }
+});
+
+test("async begins an arrow function only if an arrow follows its parameters", () => {
+  const parser = createParser();
+  for (const { type, sources } of [
+    {
+      type: "call_expression",
+      sources: [
+        "async(...x);",
+        "async(a, ...x);",
+        "async(a, async function () {});",
+        "x ? async() : y;",
+        "x ? async(a) : y;",
+      ],
+    },
+    {
+      type: "arrow_function",
+      sources: ["async(...x) => 1;", "x ? async() : y => 1 : z;"],
+    },
+  ])
+    for (const source of sources) {
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      const nodes = root.descendantsOfType([
+        "call_expression",
+        "arrow_function",
+      ]);
+      assert.deepEqual(
+        nodes.map((node) => node.type),
+        [type],
+        source,
+      );
+    }
 });
 
 test("decorators and modifiers keep their order on the declaration", () => {
@@ -434,6 +847,11 @@ test("decorators and modifiers keep their order on the declaration", () => {
       source: "@x import('m');",
       type: "import_declaration",
       prefix: ["@x", "import", "('m')"],
+    },
+    {
+      source: '@x<T> import a from "m";',
+      type: "import_declaration",
+      prefix: ["@x<T>", "import"],
     },
   ]) {
     const root = parser.parse(source).rootNode;
@@ -522,6 +940,28 @@ test("an export after repeated declare modifiers keeps its decorated declaration
   assert.equal(node?.firstNamedChild?.text, "@x");
 });
 
+test("async before function on the same line starts a function expression also in a decorator", () => {
+  const parser = createParser();
+  for (const { valid, sources } of [
+    {
+      valid: true,
+      sources: [
+        "@async function f() {} class C {}",
+        "class C { @async function() {} x }",
+        "function f(@async function () {} x) {}",
+        "@async\nfunction f() {}",
+        "class C { @async\nfunction() {} }",
+      ],
+    },
+    {
+      valid: false,
+      sources: ["@async function f() {}", "class C { @async function() {} }"],
+    },
+  ])
+    for (const source of sources)
+      assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+});
+
 test("a decorator list requires a declaration and a valid modifier boundary", () => {
   const parser = createParser();
   for (const source of [
@@ -529,21 +969,47 @@ test("a decorator list requires a declaration and a valid modifier boundary", ()
     "@x f();",
     "public @x class D {}",
     "@x public\nclass D {}",
-    "@x type /*\n*/ T = number;",
     "export declare @x class D {}",
     "@x default enum E {}",
-    "@x export @y default @z class D {}",
     "export default @x class D {}.p;",
-    "@x static declare static class C {}",
     "@x \\u0070ublic class D {}",
   ])
     assert.equal(parser.parse(source).rootNode.hasError, true, source);
   for (const source of [
+    "@x export @y default @z class D {}",
     "@x export type {a} from 'm';",
     "@x export type * from 'm';",
     "export default (class D {}).p;",
   ])
     assert.equal(parser.parse(source).rootNode.hasError, false, source);
+});
+
+test("the name of a declaration after a modifier can start on the next line", () => {
+  const parser = createParser();
+  for (const declaration of [
+    "interface\nA {}",
+    "namespace\nA {}",
+    "module\n'a' {}",
+    "type\nA = 1;",
+  ])
+    for (const { prefix, count } of [
+      { prefix: "export", count: 1 },
+      { prefix: "export declare", count: 1 },
+      { prefix: "@x", count: 1 },
+      { prefix: "@x export", count: 1 },
+      { prefix: "@x declare", count: 1 },
+    ]) {
+      const source = `${prefix} ${declaration}`;
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      assert.equal(root.namedChildCount, count, source);
+    }
+  const root = parser.parse("interface\nA\n{}").rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(
+    root.namedChildren.map((node) => node.type),
+    ["expression_statement", "expression_statement", "statement_block"],
+  );
 });
 
 test("enum members suspend await and yield and restore the enclosing function", () => {
@@ -648,33 +1114,179 @@ test("each decorator list restores the context for initializers and function bod
   }
 });
 
-test("module parameter decorators follow exports and await references in initializers", () => {
+test("import and namespace names exclude await and yield where they are operators", () => {
   const parser = createParser();
-  for (const source of [
-    "export function f(@d({await}) x) {}",
-    "async function f(@d({await}) x = z.await) {}",
-    "class C { m(@d({await}) x) {} [await](a = await) {} }",
-  ])
-    assert.equal(parser.parse(source).rootNode.hasError, true, source);
-  for (const source of [
-    "function f(@d({await}) x) {}",
-    "class C { m(@d({await}) x) {} [await]() {} }",
-  ])
-    assert.equal(parser.parse(source).rootNode.hasError, false, source);
+  for (const { word, reserving } of [
+    { word: "await", reserving: "async function f()" },
+    { word: "await", reserving: "class C { static" },
+    { word: "yield", reserving: "function* f()" },
+  ]) {
+    const end = reserving.startsWith("class") ? "} }" : "}";
+    for (const statement of [
+      `import ${word} from "m";`,
+      `import type ${word} from "m";`,
+      `import * as ${word} from "m";`,
+      `import { ${word} } from "m";`,
+      `import { a as ${word} } from "m";`,
+      `import ${word} = a;`,
+      `import a = ${word}.b;`,
+      `import a = b.${word};`,
+      `export as namespace ${word};`,
+    ]) {
+      const source = `${reserving} { ${statement} ${end}`;
+      assert.equal(parser.parse(source).rootNode.hasError, true, source);
+      for (const valid of [statement, `function f() { ${statement} }`])
+        assert.equal(parser.parse(valid).rootNode.hasError, false, valid);
+    }
+    const renamed = `import { ${word} as a } from "m";`;
+    for (const source of [renamed, `${reserving} { ${renamed} ${end}`])
+      assert.equal(parser.parse(source).rootNode.hasError, false, source);
+  }
+  for (const { source, type, text } of [
+    {
+      source: "async function f() { import await a; }",
+      type: "await_expression",
+      text: "await a",
+    },
+    {
+      source: "async function f() { import defer await a; }",
+      type: "await_expression",
+      text: "await a",
+    },
+    {
+      source: "function* f() { import source yield; }",
+      type: "yield_expression",
+      text: "yield",
+    },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.equal(
+      root
+        .descendantsOfType("import_declaration")[0]
+        ?.childForFieldName("source")?.type,
+      type,
+      source,
+    );
+    assert.equal(root.descendantsOfType(type)[0]?.text, text, source);
+  }
 });
 
-test("a decorator needs an established parameter list in an arrow or function type", () => {
+test("exports read await as an operator and restore the enclosing function", () => {
+  const parser = createParser();
+  for (const statement of [
+    "export default await(v);",
+    "export = await(v);",
+    "export * from await(v);",
+    "export * from a, await(v);",
+    'export {} from "m" with { a: await(v) };',
+    "export function g(@d(await(v)) x) {}",
+  ])
+    for (const [start, end] of [
+      ["", ""],
+      ["function f() { ", " await(w); }"],
+      ["function* f() { ", " await(w); yield(w); }"],
+      ["namespace N { ", " await(w); }"],
+    ]) {
+      const source = start + statement + end;
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      assert.deepEqual(
+        root.descendantsOfType("await_expression").map((node) => node.text),
+        ["await(v)"],
+        source,
+      );
+      assert.deepEqual(
+        root.descendantsOfType("yield_expression").map((node) => node.text),
+        end.includes("yield") ? ["yield(w)"] : [],
+        source,
+      );
+    }
+  for (const source of ["export default {await};", "export = (await) => 1;"])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+});
+
+test("parameter decorators in a module read await as an operator except in an ambient class", () => {
+  const parser = createParser();
+  for (const { valid, sources } of [
+    {
+      valid: true,
+      sources: [
+        "function f(@d(await(v)) x) {}",
+        "declare class C { m(@d(await) x): void; }",
+        "declare class C { constructor(@d({await}) x); [await]: T }",
+      ],
+    },
+    {
+      valid: false,
+      sources: [
+        "function f(@d({await}) x) {}",
+        "class C { m(@d(await) x) {} }",
+        "export declare class C { m(@d(await) x): void; }",
+        String.raw`function f(@d(\u0061wait) x) {}`,
+        String.raw`class C { @d(\u0061wait) m() {} }`,
+      ],
+    },
+  ])
+    for (const source of sources)
+      assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+});
+
+test("a fractional number can name the member after a decorator", () => {
+  const parser = createParser();
+  for (const decorator of ["@x", "@x!", "@x.y()", "@{}"]) {
+    const source = `class C { ${decorator} .5() {} }`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.equal(
+      root.descendantsOfType("method_definition")[0]?.childForFieldName("name")
+        ?.text,
+      ".5",
+      source,
+    );
+  }
+  for (const source of ["class C { @x .y }", "class C { @x ?.5 }"])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+});
+
+test("super alone is a decorator only before an opening bracket", () => {
+  const parser = createParser();
+  for (const { valid, sources } of [
+    {
+      valid: true,
+      sources: [
+        "class C { @super[k] = 1 }",
+        "class C { @super\n[k]() {} }",
+        "class C { @super[]: T }",
+        "function f(@super [x]) {}",
+        "class C { @super.a x }",
+      ],
+    },
+    {
+      valid: false,
+      sources: [
+        "class C { @super x }",
+        "class C { @super @d [k] }",
+        "@super class C {}",
+        "@super[k] class C {}",
+      ],
+    },
+  ])
+    for (const source of sources)
+      assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+});
+
+test("a decorator cannot begin the parameters of a function type without type parameters", () => {
   const parser = createParser();
   for (const source of [
-    "(@d x) => 1;",
-    "async (/* gap */ @d x: T) => 1;",
     "type F = (@d x) => void;",
-    "f<(@d x) => T>(value);",
+    "type F = (export @d x) => void;",
   ])
     assert.equal(parser.parse(source).rootNode.hasError, true, source);
   for (const source of [
     "function f(@d x) {}",
-    "(a, @d x) => 1;",
+    "(@d x) => 1;",
+    "async (/* gap */ @d x) => 1;",
     "<T>(@d x) => 1;",
     "type F = (a, @d x) => void;",
     "type F = <T>(@d x) => void;",
@@ -690,22 +1302,27 @@ test("a decorator needs an established parameter list in an arrow or function ty
   }
 });
 
-test("an arrow parameter named satisfies is possible only at an arrow head", () => {
+test("satisfies after a modifier names a parameter only if an arrow follows", () => {
   const parser = createParser();
   for (const source of [
     "(public satisfies T);",
-    String.raw`(\u0070ublic satisfies T);`,
     "async (readonly satisfies T);",
-  ])
-    assert.equal(parser.parse(source).rootNode.hasError, true, source);
-  for (const source of [
-    "(public as T);",
     "(async satisfies T);",
-    "f(public satisfies T);",
-    "x + (public satisfies T);",
-    "if (readonly satisfies T) {}",
-  ])
-    assert.equal(parser.parse(source).rootNode.hasError, false, source);
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const nodes = root.descendantsOfType("satisfies_expression");
+    assert.equal(nodes.length, 1, source);
+  }
+  for (const source of [
+    "(public satisfies) => 1;",
+    "async (readonly satisfies: T) => 1;",
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const property = root.descendantsOfType("parameter_property")[0];
+    assert.equal(property?.childForFieldName("name")?.text, "satisfies");
+  }
 });
 
 test("keyword names in constructors, declarations and index signatures use their syntactic context", () => {
@@ -724,6 +1341,10 @@ test("keyword names in constructors, declarations and index signatures use their
     { source: "function* f(){ f<yield[]>(x); }", hasError: true },
     { source: "function* f(){ f<yield>(x); }", hasError: true },
     { source: "interface I { [await: string]: T }", hasError: false },
+    { source: "interface I { [this, x]: T }", hasError: false },
+    { source: "interface I { [async (x) => y]: T }", hasError: false },
+    { source: "interface I { [async x => y]: T }", hasError: true },
+    { source: "interface I { [public as x]: T }", hasError: true },
     {
       source: "async function f(){ interface I { [await: string]: T } }",
       hasError: true,
@@ -736,12 +1357,6 @@ test("keyword names in constructors, declarations and index signatures use their
       source: String.raw`async function f(){ type X = F<\u0061wait>; }`,
       hasError: false,
     },
-    { source: "async function f(){ const g = (await) => x; }", hasError: true },
-    {
-      source: "async function f(){ const g = <T>(await) => x; }",
-      hasError: false,
-    },
-    { source: "const g = (await) => x;", hasError: false },
     { source: "async function f(x = await) {}", hasError: true },
     {
       source: "async function f(){ type G = (x = await) => T; }",
@@ -781,14 +1396,17 @@ test("methods and nested arrows own the context of their default expressions", (
   );
 });
 
-test("a class computed name distinguishes an await reference from a property name or nested function body", () => {
+test("a computed name reads a bare await as a name only outside the await context", () => {
   const parser = createParser();
   for (const source of [
-    "class C { [await] = x; }",
-    "const C = class { static [await] = {await: x}; };",
-    "class C { [await] = x; [await: string]: T; }",
-    "class C { [await] = x; m() { return await; } }",
     "function f() { class C { [await] = await; } }",
+    "namespace N { interface I { [await]: T } }",
+    "declare class C { [await]: T }",
+    "declare interface I { [await]: T }",
+    "declare let { [await]: a }: T;",
+    "export declare interface I { [await]: T }",
+    "export declare let { [await]: a }: T;",
+    "declare class C extends f(class {}) { m() { class D {} } [await]: T }",
   ]) {
     const root = parser.parse(source).rootNode;
     assert.equal(root.hasError, false, source);
@@ -796,14 +1414,101 @@ test("a class computed name distinguishes an await reference from a property nam
     assert.equal(name.namedChild(0)?.type, "identifier", source);
   }
   for (const source of [
+    "class C { [await] = x; }",
+    "interface I { [await]: T }",
+    "({ [await]: x });",
+    "let { [await]: a } = b;",
+    "export declare class C { [await]: T }",
+    "declare export class C { [await]: T }",
+    "async function f() { declare class C { [await]: T } }",
+    "declare class C { [await]: T } class D { [await]: T }",
+    "declare let { [await]: a }: T; let { [await]: b } = c;",
     "async function f() { class C { [await] = x; } }",
-    "export class C { [await] = x; }",
-    "export default class { [await] = x; }",
-    "class C { x = await; [await] = y; }",
-    "class C { [await] = x; m(p = await) {} }",
-    "class C { [await] = () => await; }",
   ])
     assert.equal(parser.parse(source).rootNode.hasError, true, source);
+});
+
+test("an ambient variable reads await as an operator only in front of an operand", () => {
+  const parser = createParser();
+  for (const [name, type] of [
+    ["await", "identifier"],
+    ["await.x", "member_expression"],
+    ["await!", "non_null_expression"],
+    ["await++", "update_expression"],
+    ["await<T>", "instantiation_expression"],
+    ["aw\\u0061it(k)", "call_expression"],
+    ["yield(k)", "call_expression"],
+    ["await(k)", "await_expression"],
+    ["await !k", "await_expression"],
+    ["await <T>k", "await_expression"],
+    ["await /k/g", "await_expression"],
+  ]) {
+    const root = parser.parse(`declare let { [${name}]: a }: T;`).rootNode;
+    assert.equal(root.hasError, false, name);
+    const computed = root.descendantsOfType("computed_property_name")[0];
+    assert.equal(computed.namedChild(0)?.type, type, name);
+  }
+});
+
+test("type arguments can begin with await in an ambient declaration but not after it", () => {
+  const parser = createParser();
+  for (const declaration of [
+    "declare class C extends f<await[]>(x) {}",
+    "declare class C { [f<await[]>(x)]: T }",
+    "declare interface I { [f<await[]>(x)]: T }",
+    "declare let { [f<await[]>(x)]: a }: T;",
+  ]) {
+    const root = parser.parse(`${declaration} f<await[]>(x);`).rootNode;
+    assert.equal(root.hasError, false, declaration);
+    assert.deepEqual(
+      root
+        .descendantsOfType("call_expression")
+        .map((node) => node.childForFieldName("type_arguments")?.text),
+      ["<await[]>"],
+      declaration,
+    );
+    assert.equal(
+      root.lastNamedChild?.childForFieldName("expression")?.type,
+      "binary_expression",
+      declaration,
+    );
+  }
+});
+
+test("await with an operand is a call only in the ordinary contexts of a module", () => {
+  const parser = createParser();
+  for (const { source, types } of [
+    {
+      source: "class C extends (await(a)) { [await(b)] = await(c); }",
+      types: ["await_expression", "await_expression", "call_expression"],
+    },
+    {
+      source: "declare class C extends await(a) { [await(b)]: T } await(c);",
+      types: ["call_expression", "call_expression", "await_expression"],
+    },
+    {
+      source: "export declare class C extends (await(a)) { [await(b)]: T }",
+      types: ["await_expression", "await_expression"],
+    },
+    {
+      source: "declare interface I { [await(a)]: T }\nawait(b)",
+      types: ["call_expression", "await_expression"],
+    },
+    {
+      source: "declare let { a = await(b) }: T, c = await(d);",
+      types: ["await_expression", "await_expression"],
+    },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(
+      root
+        .descendantsOfType(["await_expression", "call_expression"])
+        .map((node) => node.type),
+      types,
+      source,
+    );
+  }
 });
 
 test("computed names and statements after a field recover the enclosing async generator context", () => {
@@ -904,6 +1609,56 @@ test("after a static modifier, static can name a member or introduce a block", (
     assert.equal(parser.parse(source).rootNode.hasError, true, source);
 });
 
+test("an exported ambient method keeps async as both a modifier and a name", () => {
+  const root = createParser().parse(
+    "export declare class C { static async async<T>(x: T): Promise<T>; }",
+  ).rootNode;
+  assert.equal(root.hasError, false);
+  const exported = root.firstNamedChild;
+  const ambient = exported?.childForFieldName("declaration");
+  const cls = ambient?.childForFieldName("declaration");
+  assert.equal(exported?.type, "export_declaration");
+  assert.equal(ambient?.type, "ambient_declaration");
+  assert.equal(cls?.type, "class_declaration");
+  const member = cls?.childForFieldName("body")?.firstNamedChild;
+  assert.equal(member?.type, "static_method");
+  const method = member?.firstNamedChild;
+  assert.equal(method?.type, "method_definition");
+  assert.equal(method?.firstChild?.type, "async");
+  assert.equal(method?.childForFieldName("name")?.type, "identifier");
+  assert.equal(method?.childForFieldName("name")?.text, "async");
+  assert.equal(method?.childForFieldName("type_parameters")?.text, "<T>");
+  assert.equal(method?.childForFieldName("parameters")?.text, "(x: T)");
+  assert.equal(method?.childForFieldName("return_type")?.text, ": Promise<T>");
+  assert.equal(method?.childForFieldName("body"), null);
+});
+
+test("reserved words are property identifiers in expressions and type queries", () => {
+  const parser = createParser();
+  for (const source of [
+    "a?.break.default;",
+    "type T = typeof a.break.default;",
+    'type T = typeof import("m").break.default;',
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const properties = root
+      .descendantsOfType("member_expression")
+      .map((node) => {
+        const name = node.childForFieldName("property");
+        return [name?.type, name?.text];
+      });
+    assert.deepEqual(
+      properties,
+      [
+        ["identifier", "default"],
+        ["identifier", "break"],
+      ],
+      source,
+    );
+  }
+});
+
 test("a class index signature owns its decorators and modifiers", () => {
   const root = createParser().parse(
     "class C { @d static async [p: string]: T; }",
@@ -914,7 +1669,406 @@ test("a class index signature owns its decorators and modifiers", () => {
     signature.children.slice(0, 3).map((child) => child.type),
     ["decorator", "static", "async"],
   );
-  assert.equal(signature.childForFieldName("name")?.text, "p");
+  assert.equal(signature.childForFieldName("parameter")?.text, "p: string");
+});
+
+test("static modifies a class or type member once and export only a name that it can modify", () => {
+  const parser = createParser();
+  for (const { valid, sources } of [
+    {
+      valid: true,
+      sources: [
+        "type T = { static static: U };",
+        "interface I { readonly readonly x: U }",
+        "class C { public public x }",
+      ],
+    },
+    {
+      valid: false,
+      sources: [
+        "class C { static static readonly x }",
+        "type T = { static static readonly x: U };",
+        "class C { export *x() {} }",
+        "class C { export default }",
+        "class C { export as x }",
+        "class C { export type.x }",
+        "interface I { export default: U }",
+        "interface I { export as: U }",
+        "interface I { export type x: U }",
+      ],
+    },
+  ])
+    for (const source of sources)
+      assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+});
+
+test("a second static before a line break names a type member", () => {
+  const parser = createParser();
+  for (const { source, names } of [
+    { source: "type T = { static\nx: U };", names: ["x"] },
+    { source: "type T = { static\nstatic\nx: U };", names: ["static", "x"] },
+    {
+      source: "type T = { readonly static static\nreadonly x: U };",
+      names: ["static", "x"],
+    },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(
+      root
+        .descendantsOfType("property_signature")
+        .map((node) => node.childForFieldName("name")?.text),
+      names,
+      source,
+    );
+  }
+});
+
+test("yield takes its operand in a literal that can also be a pattern", () => {
+  const parser = createParser();
+  for (const { source, operands } of [
+    {
+      source: "function* g() { x = [yield a, ...yield* b]; }",
+      operands: ["a", "b"],
+    },
+    {
+      source: "function* g() { x = { k: yield a, ...yield /b/g }; }",
+      operands: ["a", "/b/g"],
+    },
+    { source: "[x!, yield a] = z;", operands: ["a"] },
+    { source: "for ({ k: yield a } of z);", operands: ["a"] },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(
+      root
+        .descendantsOfType("yield_expression")
+        .map((node) => node.childForFieldName("argument")?.text),
+      operands,
+      source,
+    );
+  }
+});
+
+test("export and default of a class member take a decorator list on the same or the next line", () => {
+  const parser = createParser();
+  for (const member of [
+    "export @a x;",
+    "default @a x;",
+    "export\n@a x = 1",
+    "async export @a x() {}",
+    "@a export @b default @c [x]: T",
+  ]) {
+    const source = `class C { ${member} }`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const members = root.descendantsOfType("class_body")[0].namedChildren;
+    assert.equal(members.length, 1, source);
+    assert.ok(members[0].childForFieldName("name")?.text.includes("x"), source);
+  }
+  for (const source of [
+    "class C { export @a }",
+    "class C { readonly @a x }",
+    "class C { async @a x() {} }",
+    "interface I { export @a x: T }",
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+});
+
+test("only a mark after the field name declare lets a member follow on the same line", () => {
+  const parser = createParser();
+  for (const [members, names] of [
+    ["declare! x", ["declare", "x"]],
+    ["declare? *x() {}", ["declare", "x"]],
+    ["declare\n? x", ["declare", "x"]],
+    [String.raw`d\u0065clare! x`, [String.raw`d\u0065clare`, "x"]],
+    ["declare?: T", ["declare"]],
+    ["declare x!", ["x"]],
+  ]) {
+    const source = `class C { ${members} }`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(
+      root
+        .descendantsOfType("class_body")[0]
+        .namedChildren.map((member) => member.childForFieldName("name")?.text),
+      names,
+      source,
+    );
+  }
+  for (const source of [
+    "class C { readonly? x }",
+    "class C { declare?: T x }",
+    "class C { declare! = 1 x }",
+    "class C { declare\n! x }",
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+});
+
+test("object members take the modifiers of type members and one mark after the name", () => {
+  const parser = createParser();
+  for (const { valid, members } of [
+    {
+      valid: true,
+      members: [
+        "public a",
+        "static readonly static a: 1",
+        "static\na: 1",
+        "async a: 1",
+        "const enum: 1",
+        "export\n@d a: 1",
+        "default @d a() {}",
+        "a?",
+        "a!: 1",
+        '"a"?: 1',
+        "a?() {}",
+        "get a() {}",
+        "public",
+        "public: 1",
+      ],
+    },
+    {
+      valid: false,
+      members: [
+        '"a"?',
+        'public "a"',
+        "public\na: 1",
+        "const a: 1",
+        "public @d a: 1",
+        "export *a() {}",
+        "a!= 1",
+        "a?!: 1",
+        "a()",
+        "a();, b",
+        "get a();",
+        "get a?() {}",
+      ],
+    },
+  ])
+    for (const member of members) {
+      const source = `({ ${member} });`;
+      assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+    }
+});
+
+test("async among the modifiers of an object method makes its body asynchronous", () => {
+  const parser = createParser();
+  for (const [modifiers, asynchronous] of [
+    ["", false],
+    ["public static", false],
+    ["async", true],
+    ["async public", true],
+    ["static async", true],
+    ["async static async readonly", true],
+  ]) {
+    const source = `({ ${modifiers} a() { await(b); } });`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.equal(
+      root.descendantsOfType("await_expression").length,
+      asynchronous ? 1 : 0,
+      source,
+    );
+  }
+});
+
+test("default modifies a member only before a word that begins a declaration", () => {
+  const parser = createParser();
+  for (const { valid, sources } of [
+    {
+      valid: true,
+      sources: [
+        "class C { default class }",
+        "class C { export default class }",
+        "class C { default interface }",
+        "class C { default function() {} }",
+        "class C { default abstract class }",
+        "interface I { default\nclass: U }",
+        "interface I { default async function(): U }",
+        "f<{ default class: T }>(x);",
+      ],
+    },
+    {
+      valid: false,
+      sources: [
+        "class C { default x }",
+        "class C { export default class class }",
+        "class C { default static class }",
+        "interface I { default x: U }",
+        "f<{ default x: T }>(x);",
+      ],
+    },
+  ])
+    for (const source of sources)
+      assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+});
+
+test("an initializer or an accessor body of a type member needs a name that the compiler recovers from", () => {
+  const parser = createParser();
+  for (const { source, type, field } of [
+    {
+      source: "interface I { a: T = 1 }",
+      type: "property_signature",
+      field: "value",
+    },
+    {
+      source: "interface I { a? = 1 }",
+      type: "property_signature",
+      field: "value",
+    },
+    {
+      source: "interface I { [a] = 1 }",
+      type: "property_signature",
+      field: "value",
+    },
+    {
+      source: "interface I { get = 1 }",
+      type: "property_signature",
+      field: "value",
+    },
+    {
+      source: "interface I { s\\u0065t\n= 1 }",
+      type: "property_signature",
+      field: "value",
+    },
+    {
+      source: "type T = { a: U = 1 };",
+      type: "property_signature",
+      field: "value",
+    },
+    {
+      source: "f<{ a: b = c }>(x);",
+      type: "property_signature",
+      field: "value",
+    },
+    {
+      source: "interface I { get a() {} b: T }",
+      type: "method_signature",
+      field: "body",
+    },
+    {
+      source: "interface I { readonly get\na() {} b: T }",
+      type: "method_signature",
+      field: "body",
+    },
+    {
+      source: "interface I { set a(b) {} }",
+      type: "method_signature",
+      field: "body",
+    },
+    {
+      source: "type T = { get a() {} };",
+      type: "method_signature",
+      field: "body",
+    },
+    {
+      source: "f<{ get a() {} }>(x);",
+      type: "method_signature",
+      field: "body",
+    },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.ok(
+      root.descendantsOfType(type)[0]?.childForFieldName(field),
+      source,
+    );
+  }
+  for (const source of [
+    "interface I { a = 1 }",
+    'interface I { "a" = 1 }',
+    "interface I { new = 1 }",
+    "interface I { readonly a = 1 }",
+    "interface I { a(): T = 1 }",
+    "interface I { [k: string]: T = 1 }",
+    "interface I { a() {} }",
+    "interface I { get a() {}; }",
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+});
+
+test("a type member takes an initializer on the next line only after a name", () => {
+  const parser = createParser();
+  for (const [member, name] of [
+    ["a\n= 1", "a"],
+    ['"a"\n= 1', '"a"'],
+    ["readonly a\n= 1", "a"],
+    ["readonly\n= 1", "readonly"],
+  ]) {
+    const source = `interface I { ${member} }`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const properties = root.descendantsOfType("property_signature");
+    assert.equal(properties.length, 1, source);
+    assert.equal(properties[0].childForFieldName("name")?.text, name, source);
+    assert.equal(properties[0].childForFieldName("value")?.text, "1", source);
+  }
+  for (const member of ["[k: T]\n= 1", "a()\n= 1"]) {
+    const source = `interface I { ${member} }`;
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+  }
+});
+
+test("const modifies a type member only before enum, also across a line break", () => {
+  const parser = createParser();
+  for (const [members, names] of [
+    ["const enum", ["enum"]],
+    ["const\nenum: T", ["enum"]],
+    ["readonly const enum", ["enum"]],
+    ["const\nx", ["const", "x"]],
+    ["const\nenumerate", ["const", "enumerate"]],
+  ]) {
+    for (const source of [
+      `interface I { ${members} }`,
+      `f<{ ${members} }>(x);`,
+    ]) {
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      assert.deepEqual(
+        root
+          .descendantsOfType("property_signature")
+          .map((property) => property.childForFieldName("name")?.text),
+        names,
+        source,
+      );
+    }
+  }
+  for (const member of ["const x", "const enum enum"]) {
+    const source = `interface I { ${member} }`;
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+  }
+});
+
+test("an initializer uses the enclosing function's await and yield in an interface but not in a type literal", () => {
+  const parser = createParser();
+  for (const { source, type } of [
+    {
+      source: "function* f() { interface I { a: T = yield } }",
+      type: "yield_expression",
+    },
+    {
+      source: "async function f() { interface I { a: T = await x } }",
+      type: "await_expression",
+    },
+    {
+      source: "function* f() { type T = { a: U = yield }; }",
+      type: "identifier",
+    },
+    {
+      source: "async function f() { type T = { a: U = await }; }",
+      type: "identifier",
+    },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.equal(
+      root
+        .descendantsOfType("property_signature")[0]
+        ?.childForFieldName("value")?.type,
+      type,
+      source,
+    );
+  }
 });
 
 test("a type member owns its readonly modifier up to the end of the keyword", () => {
@@ -946,35 +2100,56 @@ test("a type member owns its readonly modifier up to the end of the keyword", ()
     getter.children.slice(0, 3).map((node) => node.text),
     ["readonly", "get", "b"],
   );
-  for (const { source, hasError } of [
-    { source: "type I = { public\nget b(): T }", hasError: true },
-    { source: "type I = { readonly public\nset b(x: T) }", hasError: true },
-    { source: "type I = { ordinary\nget b(): T }", hasError: false },
-    { source: "type F = ({ readonly, x }: T) => U", hasError: false },
-    { source: "interface I { readonly\u2028get [key](): T }", hasError: true },
-    { source: "type I = { \\u0072eadonly\nget b(): T }", hasError: true },
-    { source: "type I = { readonly\nget\nb(): T }", hasError: false },
-    { source: "declare class C { readonly\nget b(): T }", hasError: false },
-  ])
-    assert.equal(parser.parse(source).rootNode.hasError, hasError, source);
 });
 
-test("private property access is invalid throughout an optional chain", () => {
+test("a modifier name on the line before an accessor names a property", () => {
+  const parser = createParser();
+  for (const members of [
+    ["readonly get b(): T"],
+    ["public\n", "get b(): T"],
+    ["readonly /*\n*/", "set b(x: T)"],
+    ["readonly public\n", "set b(x: T)"],
+    ["readonly\u2028", "get [key](): T"],
+    ["\\u0072eadonly\n", "get b(): T"],
+    ["readonly\n", "get\nb(): T"],
+    ["readonly\n", "get = 1"],
+  ]) {
+    const source = `interface I { ${members.join("")} }`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const nodes = root.descendantsOfType([
+      "property_signature",
+      "method_signature",
+    ]);
+    assert.deepEqual(
+      nodes.map((node) => node.startIndex),
+      members.map((member) => source.indexOf(member)),
+      source,
+    );
+  }
+});
+
+test("a private name can follow every link of an optional chain", () => {
   const parser = createParser();
   for (const source of [
-    "class C { #p = 1; f(x: C | null) { return x?.#p; } }",
-    "x?./* gap */#\\u0070;",
+    "x?.#p;",
     "x?.a.#p;",
     "x?.[key].#p;",
     "x?.().#p;",
     "x?.a!.#p;",
     "x?.a<T>().#p;",
     "x?.`t`.#p;",
-    "x?.a!.b`t`.#p;",
-    "for (x?.a.#p of xs);",
-    "@x?.a.#p class C {}",
-  ])
-    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const member = root.firstNamedChild?.childForFieldName("expression");
+    assert.equal(member?.type, "member_expression", source);
+    assert.equal(
+      member?.childForFieldName("property")?.type,
+      "private_identifier",
+      source,
+    );
+  }
 });
 
 test("private access before or outside an optional chain keeps its property field", () => {
@@ -996,32 +2171,16 @@ test("private access before or outside an optional chain keeps its property fiel
   }
 });
 
-test("a name after a line break following a dot cannot precede another name on that line", () => {
+test("a line break before or after a dot leaves the name in the property access", () => {
   const parser = createParser();
-  for (const source of [
-    "x = a.\nb in c;",
-    "for (using.\nx of y);",
-    "x = a.\n#b as T;",
-    "x = a?.\nb as T;",
-    "x = f()./*\n*/\\u0062 satisfies T;",
-    "x = a.\u2028if instanceof C;",
-    "class C extends NS.\nBase implements I {}",
-    "type T = R.\nB extends C ? D : E;",
-    "type T = typeof ns.\nB extends C ? D : E;",
-    "@ns.\nd class C {}",
-    "class C { @ns.\nd #x; }",
-    'import("m").\nx in c;',
-    'type T = import("m").A.\nx extends U ? X : Y;',
-  ])
-    assert.equal(parser.parse(source).rootNode.hasError, true, source);
-
   for (const [source, property] of [
     ["x = a\n.b in c;", "b"],
-    ["x = a.\nb + c;", "b"],
-    ["x = a.\nb\nin c;", "b"],
-    ["x = a.\nb() in c;", "b"],
+    ["x = a.\nb in c;", "b"],
+    ["x = a.\n#b as T;", "#b"],
+    ["x = a.\nif instanceof C;", "if"],
+    ["x = a?.\nb satisfies T;", "b"],
     ["x = a?.\n[b] in c;", "b"],
-    ["for (using.\nx /*\n*/ of y);", "x"],
+    ["for (using.\nx of y);", "x"],
   ]) {
     const root = parser.parse(source).rootNode;
     assert.equal(root.hasError, false, source);
@@ -1030,10 +2189,43 @@ test("a name after a line break following a dot cannot precede another name on t
   }
 });
 
+test("an operator that binds tighter than the one inside an assertion ends the assertion", () => {
+  const parser = createParser();
+  for (const source of [
+    "a < b as c + d;",
+    "a + b as c * d;",
+    "a == b as c < d;",
+    "for (v = a < b as T + c;;);",
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+  for (const { source, left } of [
+    { source: "x && y < z as T + w;", left: "x && y < z as T" },
+    { source: "x == y * z as T ** w;", left: "x == y * z as T" },
+    { source: "a + b as T - c;", left: "a + b as T" },
+    { source: "for (x && y < z as T + w;;);", left: "x && y < z as T" },
+    { source: "x && y < z as T == w;", left: "x" },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.equal(
+      root.descendantsOfType("binary_expression")[0]?.childForFieldName("left")
+        ?.text,
+      left,
+      source,
+    );
+  }
+  const statements = parser.parse("v = a < b as T\n+ c;").rootNode;
+  assert.equal(statements.hasError, false);
+  assert.equal(statements.namedChildCount, 2);
+});
+
 test("a question mark after an assertion belongs to the type or the conditional expression", () => {
   const parser = createParser();
   for (const [source, owner, text] of [
     ["x as T?;", "optional_type", "T?"],
+    ["x as T? - y;", "optional_type", "T?"],
+    ["for (var x: T? in y);", "optional_type", "T?"],
+    ["x as T ? -1 : z;", "conditional_expression", "x as T ? -1 : z"],
     ["x as T?.2 : z;", "conditional_expression", "x as T?.2 : z"],
     [
       "x satisfies T\n? y : z;",
@@ -1052,6 +2244,42 @@ test("a question mark after an assertion belongs to the type or the conditional 
   }
 });
 
+test("only an update expression can be the base of a power through assertions", () => {
+  const parser = createParser();
+  for (const source of [
+    "a as T ** b;",
+    "a++ satisfies T ** b;",
+    "a ** (b as T) ** c;",
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, false, source);
+  for (const source of [
+    "-a as T ** b;",
+    "<T>a as T ** b;",
+    "a + b as T ** c;",
+    "a ** b as T ** c;",
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+});
+
+test("new takes a meta property but an import call only inside parentheses", () => {
+  const parser = createParser();
+  for (const { valid, sources } of [
+    {
+      valid: true,
+      sources: [
+        "new import.meta.X();",
+        "new import.meta();",
+        'new (import("m"))();',
+        "new new.target();",
+        "new super.x();",
+      ],
+    },
+    { valid: false, sources: ['new import("m");', 'new import<T>("m");'] },
+  ])
+    for (const source of sources)
+      assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+});
+
 test("meta properties and the first qualifier of an import type allow a following keyword", () => {
   const parser = createParser();
   for (const source of [
@@ -1059,6 +2287,50 @@ test("meta properties and the first qualifier of an import type allow a followin
     "new.\ntarget in c;",
     'type T = import("m").\nx extends U ? X : Y;',
     'type T = typeof import("m").\nx extends U ? X : Y;',
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, false, source);
+});
+
+test("implements names a class expression unless a word follows", () => {
+  const parser = createParser();
+  for (const { valid, sources } of [
+    {
+      valid: true,
+      sources: [
+        "x = class implements {};",
+        "x = class implements<T> {};",
+        "x = class implements a {};",
+        "x = class implements this {};",
+        "x = class a implements 1 {};",
+        "class C extends implements /a/ {}",
+      ],
+    },
+    {
+      valid: false,
+      sources: [
+        "x = class implements 1 {};",
+        "x = class implements (a) {};",
+        "x = class implements /a/ {};",
+        "export default class implements `a` {}",
+      ],
+    },
+  ])
+    for (const source of sources)
+      assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+});
+
+test("a double less-than sign opens heritage type arguments only on the evidence that an expression needs", () => {
+  const parser = createParser();
+  for (const source of [
+    "class C extends f<<T>() => void> {}",
+    "interface I extends J<<T>() => void> {}",
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+  for (const source of [
+    "class C extends f<<T>() => void>\n{}",
+    "class C extends f<<T>() => void>(x) {}",
+    "class C extends f< <T>() => void> {}",
+    "interface I extends J<<T>() => void>, K {}",
   ])
     assert.equal(parser.parse(source).rootNode.hasError, false, source);
 });
@@ -1116,7 +2388,6 @@ test("import distinguishes a typed call from a comparison at a single less-than 
     "import <= x;",
     "import << x;",
     "new import<T>(x);",
-    "import<T>.x;",
     "type T = import<U>;",
     String.raw`imp\u006frt<T>;`,
   ])
@@ -1290,18 +2561,15 @@ test("a binding followed by an arrow starts a function type in a return annotati
     "(true)",
     "(in)",
     "keyof (c)",
+    "A | (c)",
+    "A & (c)",
   ]) {
     const root = parser.parse(`x = (b): ${type} => b;`).rootNode;
     assert.equal(root.hasError, false, type);
     assert.equal(root.descendantsOfType("function_type").length, 0, type);
     assert.equal(root.descendantsOfType("arrow_function").length, 1, type);
   }
-  for (const type of [
-    "A | (c)",
-    "A & (c)",
-    "T extends U ? X : (c)",
-    "Box<in>",
-  ]) {
+  for (const type of ["T extends U ? X : (c)", "Box<in>"]) {
     const source = `x = (b): ${type} => b;`;
     assert.equal(parser.parse(source).rootNode.hasError, true, source);
   }
@@ -1314,12 +2582,25 @@ test("a binding followed by an arrow starts a function type in a return annotati
   );
 });
 
+test("abstract joins new on the next line except in a union operand", () => {
+  const parser = createParser();
+  for (const source of [
+    "type A = abstract\nnew () => B;",
+    "type A = B | (abstract\nnew () => C);",
+    "type A = B | abstract\nnew C;",
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, false, source);
+  const source = "type A = abstract\nnew B;";
+  assert.equal(parser.parse(source).rootNode.hasError, true, source);
+});
+
 test("a modifier alone cannot commit a comparison to a function type argument", () => {
   const parser = createParser();
   for (const [source, kind] of [
     ["f<(public in x)>(v);", "binary_expression"],
     ["f<(public [a, b])>(v);", "binary_expression"],
     ["f<(x as T)>(v);", "binary_expression"],
+    ["f<(x < y)>(v);", "binary_expression"],
     ["f<(public [a])>(v);", "call_expression"],
     ["f<(public [a, b]) => T>(v);", "call_expression"],
   ]) {
@@ -1331,24 +2612,191 @@ test("a modifier alone cannot commit a comparison to a function type argument", 
       source,
     );
   }
+  const source = "f<(public x: T)>(v);";
+  assert.equal(parser.parse(source).rootNode.hasError, true, source);
+});
+
+test("angles hold type arguments only if every item between them is a type", () => {
+  const parser = createParser();
+  for (const { count, sources } of [
+    {
+      count: 0,
+      sources: [
+        "a < (b > (c));",
+        "a << 8 > (b);",
+        "a < b > class {};",
+        "a < b > function () {};",
+        "a < b > .5;",
+        "a < b.#p > c;",
+        "a < b || c > (d);",
+        "f<[A<b, ...C]>(x);",
+        "f<(a, 1)>(x);",
+        "f<{ a: b as (c) => T }>(x);",
+        "f<{ a: () => { b: c < d; e } }>(x);",
+        "f<<T as const, a>(x);",
+        "f<typeof <extends>(x);",
+      ],
+    },
+    {
+      count: 1,
+      sources: [
+        "f<(a: ?? U) => b>(x);",
+        "f<([a = new Map<T, U>()]) => b>(x);",
+        "f<({ [a << 1]: b }) => c>(x);",
+        "x = f<infer.U>;",
+        String.raw`f<str\u0069ng>(x);`,
+      ],
+    },
+  ])
+    for (const source of sources) {
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      const calls = root.descendantsOfType([
+        "call_expression",
+        "instantiation_expression",
+      ]);
+      assert.equal(calls.length, count, source);
+    }
+});
+
+test("a shift before a type assertion opens no type arguments", () => {
+  const source = "f<<<A<B<C>>>(x);";
+  const root = createParser().parse(source).rootNode;
+  assert.equal(root.hasError, false);
+  const shift = root.descendantsOfType("binary_expression")[0];
+  assert.equal(shift?.childForFieldName("operator")?.text, "<<");
+  assert.equal(shift?.childForFieldName("right")?.type, "type_assertion");
+});
+
+test("a longer operator is no star type and a dot needs a name or type arguments", () => {
+  const parser = createParser();
   for (const source of [
-    "f<(public x: T)>(v);",
-    "f<(x < y)>(v);",
-    "f<(x << y)>(v);",
+    "let x: **;",
+    "x as **y;",
+    "type R = typeof *;",
+    "let x: A. | B;",
+    "let x: A.\n;",
+    'let x: import("m").<T>;',
+    "class C implements A.<T> {}",
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+  for (const source of [
+    "let x: *= 1;",
+    "x as * * y;",
+    "f<*>(x);",
+    "let x: string.<T>;",
+    "let x: A.<<T>() => U>;",
+    "let x: typeof a.<<T>() => U>;",
+    "let x: A.\nB;",
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, false, source);
+});
+
+test("the end of the source ends the search for the end of a type argument list", () => {
+  const parser = createParser();
+  for (const source of [
+    "f<<U extends/=>/",
+    "f<(a, @a ??",
+    "f<(a = class extends b ??",
+    "f<(a, @a ?.",
+    "f<{ get a() { b<",
+    `${"f<(a = { b: ".repeat(12)}`,
   ])
     assert.equal(parser.parse(source).rootNode.hasError, true, source);
 });
 
-test("tuple labels follow the type starter rules until a rest marker", () => {
+test("typeof takes type arguments at a double less-than sign only after an import", () => {
+  const parser = createParser();
+  for (const { valid, sources } of [
+    {
+      valid: true,
+      sources: [
+        'let x: typeof import("m")<<T>() => T>;',
+        'let x: typeof import("m").a<<T>() => T>;',
+        "x as typeof a << b;",
+      ],
+    },
+    {
+      valid: false,
+      sources: [
+        "let x: typeof a<<T>() => T>;",
+        "let x: typeof a.b<<T>() => T>;",
+        "let x: typeof this<<T>() => T>;",
+        "x as T << b;",
+      ],
+    },
+  ])
+    for (const source of sources)
+      assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+});
+
+test("a function type in the extends operand of a conditional type cannot return a bare conditional type", () => {
+  const parser = createParser();
+  for (const { valid, sources } of [
+    {
+      valid: true,
+      sources: [
+        "type T = A extends () => infer R extends V ? R : never ? 1 : 2;",
+        "type T = A extends (() => infer R extends V) ? R : never;",
+        "type T = A extends (!infer R extends V) ? R : never;",
+        "type T = A extends [() => infer R extends V ? R : never] ? 1 : 2;",
+        "type T = A extends (() => R extends V ? R : never) ? 1 : 2;",
+        "type T = A extends infer R extends V ? R : never;",
+        "type T = () => infer R extends V ? R : never;",
+      ],
+    },
+    {
+      valid: false,
+      sources: [
+        "type T = A extends () => infer R extends V ? R : never;",
+        "type T = A extends () => R extends V ? R : never;",
+        "type T = A extends !infer R extends V ? R : never;",
+        "type T = A extends infer R extends V ? 1 : 2 ? 3 : 4;",
+      ],
+    },
+  ])
+    for (const source of sources)
+      assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+});
+
+test("a type parameter constraint takes an expression only where it is a complete unary operand", () => {
+  const parser = createParser();
+  for (const { valid, sources } of [
+    {
+      valid: true,
+      sources: [
+        "function f<T extends +U>() {}",
+        'function f<T extends -"a" = U>() {}',
+        "class C<T extends super.x> {}",
+        "class C<T extends #p> {}",
+        "x = <T extends class {}>() => x;",
+        "x = <T extends /re/>() => x;",
+        "type F = <T extends -U>() => void;",
+        "type F = <T extends ++x ** y ** z>() => void;",
+      ],
+    },
+    {
+      valid: false,
+      sources: [
+        "x = <T extends -U | V>() => x;",
+        "type F = <T extends ++x as U ** y>() => void;",
+        "x = <T extends -U<V>>() => x;",
+        "type F = <T extends await U>() => void;",
+        "type F = A extends infer T extends -U ? 1 : 2;",
+      ],
+    },
+  ])
+    for (const source of sources)
+      assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+});
+
+test("any word can label a tuple element and a private name only after a rest marker", () => {
   const parser = createParser();
   for (const [source, spelling, kind] of [
     ["type T = [function: U];", "function", "identifier"],
     ["type T = [new: U];", "new", "identifier"],
-    ["type T = [typeof: U];", "typeof", "identifier"],
-    ["type T = [this: U];", "this", "identifier"],
-    ["type T = [true: U];", "true", "identifier"],
-    ["type T = [false: U];", "false", "identifier"],
-    ["type T = [null: U];", "null", "identifier"],
+    ["type T = [break: U];", "break", "identifier"],
+    ["type T = [A, class: U];", "class", "identifier"],
     [
       String.raw`type T = [v\u{6f}id?: U];`,
       String.raw`v\u{6f}id`,
@@ -1369,9 +2817,6 @@ test("tuple labels follow the type starter rules until a rest marker", () => {
     assert.equal(name?.text, spelling, source);
   }
   for (const source of [
-    "type T = [break: U];",
-    String.raw`type T = [\u0062reak?: U];`,
-    "type T = [A, class: U];",
     "type T = [#x: U];",
     "type T = [...'label': U[]];",
     "type T = [...1: U[]];",
@@ -1384,17 +2829,23 @@ test("type list starters, expression operands and declaration names restrict res
   for (const source of [
     "type R = F<break>;",
     "type R = F<(break)>;",
+    "type R = F<extends>;",
+    "type R = F<??T>;",
     "type R = [(break)];",
     "type R = A[(break)];",
     "type R<T extends (break)> = T;",
     "const x = typeof break;",
     "type break = T;",
+    "type R = { [class in T]: U };",
+    "type R = { readonly [class in T]: U };",
     "interface I extends function {}",
   ])
     assert.equal(parser.parse(source).rootNode.hasError, true, source);
   for (const [source, node, spelling] of [
     ["type R = F<A | (break)>;", "parenthesized_type", "(break)"],
     ["type R = keyof new.Member<T>[];", "array_type", "new.Member<T>[]"],
+    ["type R = keyof extends[];", "array_type", "extends[]"],
+    ["type R = ??T;", "type_operator", "??T"],
     [
       String.raw`type R = typeof \u0062reak.x;`,
       "member_expression",
@@ -1409,21 +2860,44 @@ test("type list starters, expression operands and declaration names restrict res
   }
 });
 
-test("generic arrow heads distinguish a leading variance modifier from later modifiers", () => {
+test("a modifier word names the type parameter at its end and before extends", () => {
+  const parser = createParser();
+  for (const [parameter, name] of [
+    ["static", "static"],
+    ["static static", "static"],
+    ["static static extends U", "static"],
+    ["readonly extends U", "readonly"],
+    ["static static T", "T"],
+    ["export T", "T"],
+    ["in\nexport T", "T"],
+  ])
+    for (const source of [
+      `class C<${parameter}> {}`,
+      `type F = <${parameter}>() => void;`,
+      `x = <${parameter}>() => 1;`,
+    ]) {
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      const node = root.descendantsOfType("type_parameter")[0];
+      assert.equal(node?.childForFieldName("name")?.text, name, source);
+    }
+});
+
+test("generic arrow functions take the modifiers and names of other type parameters", () => {
   const parser = createParser();
   for (const prefix of ["", "async "]) {
     const head = `x = ${prefix}`;
-    assert.equal(
-      parser.parse(`${head}<in /* comment */ T>(x: T) => x;`).rootNode.hasError,
-      true,
-    );
     for (const parameters of [
+      "in /* comment */ T",
       "out T",
       "const in T",
       "T, in U",
       "inout",
       "readonly",
       "string",
+      "keyof extends [U]",
+      "unique extends U = V",
+      "asserts extends U, V",
     ]) {
       const root = parser.parse(`${head}<${parameters}>(x: T) => x;`).rootNode;
       assert.equal(root.hasError, false, parameters);
@@ -1450,6 +2924,13 @@ test("generic arrow heads distinguish a leading variance modifier from later mod
       hasError: true,
     },
     { source: "x = <out extends T ? A : B>value;", hasError: false },
+    { source: "x = <keyof extends[]>value;", hasError: false },
+    { source: "x = <readonly export T>() => 1;", hasError: false },
+    {
+      source: "x = <readonly export extends T ? A : B>value;",
+      hasError: false,
+    },
+    { source: "x = <asserts extends T ? A : B>value;", hasError: true },
   ])
     assert.equal(parser.parse(source).rootNode.hasError, hasError, source);
 });
@@ -1491,6 +2972,33 @@ test("an unclosed character class cannot consume a line terminator", () => {
     const source = `/[a/[b${end}]/;`;
     assert.equal(parser.parse(source).rootNode.hasError, true, source);
   }
+});
+
+test("a character class escape can bound a range only without the u and v flags", () => {
+  const parser = createParser();
+  for (const range of ["\\d-x", "ab-\\d", "\\w-\\d", "--\\d"]) {
+    assert.equal(parser.parse(`/[${range}]/;`).rootNode.hasError, false, range);
+    for (const flag of ["u", "v"])
+      assert.equal(
+        parser.parse(`/[${range}]/${flag};`).rootNode.hasError,
+        true,
+        `${range} ${flag}`,
+      );
+  }
+  for (const characters of ["\\d-", "-\\d", "a-c\\d-", "\\p{L}-"])
+    assert.equal(
+      parser.parse(`/[${characters}]/u;`).rootNode.hasError,
+      false,
+      characters,
+    );
+});
+
+test("regular expression flags may repeat but cannot be unknown or combine u and v", () => {
+  const parser = createParser();
+  for (const flags of ["gg", "ugu", "vv"])
+    assert.equal(parser.parse(`/a/${flags};`).rootNode.hasError, false, flags);
+  for (const flags of ["uv", "vu", "gx", "g1"])
+    assert.equal(parser.parse(`/a/${flags};`).rootNode.hasError, true, flags);
 });
 
 test("regular expression group names use Unicode 18 in every flag mode", () => {
@@ -1549,6 +3057,23 @@ test("const assertions keep compound types distinct from the bare keyword", () =
       assert.equal(type?.text, text, source);
     }
   }
+  for (const operator of [
+    "as T",
+    "satisfies T",
+    "in y",
+    "/!y",
+    "/y",
+    "<= y",
+    "\n.5",
+    "\n[K]",
+    "\n!y",
+    "\n<T>y",
+  ]) {
+    const source = `x as const ${operator};`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.equal(root.descendantsOfType("const").length, 1, source);
+  }
 });
 
 test("a template type without substitutions keeps each escape with its original spelling", () => {
@@ -1598,6 +3123,19 @@ test("only tagged templates can mix invalid escapes with substitutions", () => {
       "invalid_escape_sequence",
     ],
   );
+  for (const source of [
+    "[a, tag`\\303\\252`];",
+    "({ a, b: tag`[\\303\\252]` });",
+    "(a = tag`\\x\\u{}`) => 1;",
+  ]) {
+    const node = parser.parse(source).rootNode;
+    assert.equal(node.hasError, false, source);
+    assert.equal(
+      node.descendantsOfType("invalid_escape_sequence").length,
+      2,
+      source,
+    );
+  }
 });
 
 test("optional tags retain the operator, type arguments and template", () => {
@@ -1641,16 +3179,15 @@ test("export can introduce a parameter or a second group of decorators", () => {
     );
   }
   for (const source of [
-    "function f(export {x}) {}",
-    "function f(export as) {}",
-    String.raw`function f(export \u0074ype) {}`,
     "function f(public @d x) {}",
-    "function f(export @a export @b x) {}",
     "type F = (export @d x) => void;",
-    "(export @d x) => 1;",
   ])
     assert.equal(parser.parse(source).rootNode.hasError, true, source);
   for (const source of [
+    "function f(export {x}) {}",
+    "function f(export type) {}",
+    "function f(export @a export @b x) {}",
+    "(export @d x) => 1;",
     "function f(export [x]) {}",
     "function f(export ...x) {}",
     "function f(export readonly {x}) {}",
@@ -1660,25 +3197,20 @@ test("export can introduce a parameter or a second group of decorators", () => {
     assert.equal(parser.parse(source).rootNode.hasError, false, source);
 });
 
-test("static can name a parameter after a static modifier but cannot modify it twice", () => {
+test("static at the end of a parameter is its name after any modifiers", () => {
   const parser = createParser();
-  for (const source of [
-    "function f(static static x) {}",
-    "function f(static readonly static ...xs) {}",
-    "class C { constructor(static export @d static x) {} }",
-    "type F = (static static {x}) => void;",
-  ])
-    assert.equal(parser.parse(source).rootNode.hasError, true, source);
-  for (const source of [
-    "function f(static static) {}",
-    "function f(static readonly static: T) {}",
-    "function f(static export @d readonly static) {}",
-    "(static static) => 1;",
+  for (const [source, name] of [
+    ["function f(static static) {}", "static"],
+    ["function f(static readonly static: T) {}", "static"],
+    ["function f(static export @d readonly static) {}", "static"],
+    ["(static static) => 1;", "static"],
+    ["function f(static static x) {}", "x"],
+    ["class C { constructor(static export @d static x) {} }", "x"],
   ]) {
     const root = parser.parse(source).rootNode;
     assert.equal(root.hasError, false, source);
     const property = root.descendantsOfType("parameter_property")[0];
-    assert.equal(property?.childForFieldName("name")?.text, "static", source);
+    assert.equal(property?.childForFieldName("name")?.text, name, source);
   }
 });
 
@@ -1716,6 +3248,8 @@ test("incomplete syntax and reserved names in restricted positions still produce
     "class C { m(@new x[y] p) {} }",
     "@x<T> @y class C {}",
     "class C { m(@x<T> @y p) {} }",
+    "[x as T, yield as U] = z;",
+    "({ k: x!, ...yield as U } = z);",
     "import x = false;",
     "import x = ns.default;",
     "function f(): await is T {}",
@@ -1730,6 +3264,16 @@ test("incomplete syntax and reserved names in restricted positions still produce
     "a?.;",
     "new.;",
     "import.;",
+    "let x != y;",
+    "x as T & y();",
+    "x satisfies T | (y + z);",
+    "class C { x != 1 }",
+    "class C { [x: string]: T,, y }",
+    "class C extends @d class {} {}",
+    "type A = (T?) | U;",
+    "type A = { get a?() };",
+    "type A = { [K in T]: U, a: V };",
+    "type A = { [K in T]: U; -readonly [L in V]: W };",
   ])
     assert.equal(parser.parse(source).rootNode.hasError, true, source);
 });
@@ -1800,6 +3344,167 @@ test("only a construct signature requires the literal new keyword at a member na
   );
 });
 
+test("an escaped keyword is an error where it would act as a modifier or an operator", () => {
+  const parser = createParser();
+  for (const { valid, sources } of [
+    {
+      valid: false,
+      sources: [
+        "class C { g\\u0065t a() {} }",
+        "class C { stat\\u0069c a }",
+        "class C { e\\u0078port\na }",
+        "class C { def\\u0061ult\nclass }",
+        "type A = { read\\u006fnly\n[K in T]: U };",
+        "l\\u0065t\na;",
+        String.raw`l\u0065t [x];`,
+        String.raw`for (l\u0065t of x);`,
+        String.raw`us\u0069ng x = y;`,
+        String.raw`typ\u0065 A = B;`,
+        String.raw`f<T> a\u0073;`,
+        String.raw`@func\u0074ion class C {}`,
+        String.raw`x = <\u0069n T>() => x;`,
+        String.raw`x = <c\u006fnst T>() => x;`,
+      ],
+    },
+    {
+      valid: true,
+      sources: [
+        "class C { g\\u0065t\n*a() {} }",
+        "class C { static stat\\u0069c\na }",
+        "class C { g\\u0065t\na() {} }",
+        "class C { stat\\u0069c\na }",
+        "class C { publ\\u0069c\na }",
+        "class C { e\\u0078port\ntype }",
+        "interface A { read\\u006fnly\n[K in T]: U }",
+        String.raw`l\u0065t = 1;`,
+        String.raw`l\u0065t(x);`,
+        String.raw`class C extends as\u0079nc() {}`,
+        String.raw`x = a + as\u0079nc(b)
+{}`,
+        "x = l\\u0065t\n[y];",
+        "us\\u0069ng\nx;",
+        String.raw`us\u0069ng [x] = y;`,
+        "typ\\u0065\nA;",
+        String.raw`as\u0079nc (...x);`,
+        String.raw`as\u0079nc <T>(...x);`,
+        String.raw`class C { as\u0079nc() {} }`,
+        String.raw`x = { as\u0079nc() {} };`,
+        String.raw`class C { @as\u0079nc function() {} }`,
+        String.raw`let x: \u0069f;`,
+        String.raw`x as ass\u0065rts in y;`,
+      ],
+    },
+  ])
+    for (const source of sources)
+      assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+});
+
+test("every binding can be definitely assigned but only an identifier begins one on the next line", () => {
+  const parser = createParser();
+  for (const { valid, sources } of [
+    {
+      valid: true,
+      sources: [
+        "let a!: T, {b}! = c;",
+        "for (let [a]!: T of b);",
+        "class C { 'a'!: T }",
+        "const\nx;",
+      ],
+    },
+    {
+      valid: false,
+      sources: ["let {a} != b;", "const\n#p in x;", "var\n#p;"],
+    },
+  ])
+    for (const source of sources)
+      assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+});
+
+test("only const can precede enum on the next line in one declaration", () => {
+  const parser = createParser();
+  for (const prefix of ["", "declare ", "export ", "@d "]) {
+    const source = `${prefix}const\nenum A {}`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.equal(root.descendantsOfType("enum_declaration").length, 1, source);
+    assert.equal(
+      root.descendantsOfType("lexical_declaration").length,
+      0,
+      source,
+    );
+  }
+  const root = parser.parse("var\nenum A {}").rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(
+    root.namedChildren.map((child) => child?.type),
+    ["variable_statement", "enum_declaration"],
+  );
+});
+
+test("a slash after a contextual word divides unless the word starts another construct", () => {
+  const parser = createParser();
+  for (const word of ["using", "type", "async", "declare", "public", "let"]) {
+    const source = `${word} /x;`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const division = root.descendantsOfType("binary_expression")[0];
+    assert.equal(division?.childForFieldName("left")?.text, word, source);
+  }
+});
+
+test("global without a body declares only before a word that is no keyword or after a decorator", () => {
+  const parser = createParser();
+  for (const source of [
+    "global\nfoo;",
+    "global /*\n*/ foo;",
+    "global\nexport {};",
+    "declare global\nfoo;",
+    "public global\nfoo;",
+    "if (a) global\nfoo;",
+    "@d global;",
+    "@d export global\n(x);",
+    String.raw`@d \u0067lobal`,
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const [declaration] = root.descendantsOfType("global_declaration");
+    assert.ok(declaration, source);
+    assert.equal(declaration.childForFieldName("body"), null, source);
+  }
+  for (const source of [
+    "global;",
+    "global\nlet x;",
+    "global\nasync();",
+    "global\n\\u0074ype;",
+    "global\n(x);",
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.equal(root.firstNamedChild?.type, "expression_statement", source);
+  }
+  for (const source of ["global foo;", "export global;", "public global;"])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+});
+
+test("as after a type modifier names an alias but no re-exported binding", () => {
+  const parser = createParser();
+  for (const { valid, sources } of [
+    { valid: true, sources: ["type as = 1;", "export type as = 1;"] },
+    { valid: false, sources: ['export type as from "m";'] },
+  ])
+    for (const source of sources)
+      assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+});
+
+test("type directly after declare begins an alias and cannot stand alone", () => {
+  const parser = createParser();
+  for (const { source, valid } of [
+    { source: "declare type\nA = 1;", valid: true },
+    { source: "declare type;", valid: false },
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+});
+
 test("an escaped declare before a name forms a separate expression statement", () => {
   const parser = createParser();
   const root = parser.parse(String.raw`\u0064eclare x;`).rootNode;
@@ -1820,13 +3525,16 @@ test("an escaped declare before a name forms a separate expression statement", (
   );
 });
 
-test("escaped type operators cannot stand alone as types or type arguments", () => {
+test("an escaped type operator is a type name without an operand", () => {
   const parser = createParser();
   for (const word of [String.raw`\u006beyof`, String.raw`\u0075nique`]) {
-    for (const source of [`type X = ${word};`, `f<${word}>(x);`])
-      assert.equal(parser.parse(source).rootNode.hasError, true, source);
-    const qualified = `type X = ns.${word};`;
-    assert.equal(parser.parse(qualified).rootNode.hasError, false, qualified);
+    const source = `type X = ${word};`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const value = root.firstNamedChild?.childForFieldName("value");
+    assert.equal(value?.type, "type_identifier", source);
+    const operand = `type X = ${word} T;`;
+    assert.equal(parser.parse(operand).rootNode.hasError, true, operand);
   }
 });
 

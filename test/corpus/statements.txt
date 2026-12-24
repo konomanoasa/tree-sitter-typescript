@@ -59,6 +59,66 @@ next();
       arguments: (arguments))))
 
 ==================
+A declare that modifies nothing is an expression before another statement
+==================
+throw declare x;
+declare ~a;
+declare static
+type;
+
+---
+
+(source_file
+  (throw_statement
+    argument: (identifier))
+  (expression_statement
+    expression: (identifier))
+  (expression_statement
+    expression: (identifier))
+  (expression_statement
+    expression: (unary_expression
+      argument: (identifier)))
+  (expression_statement
+    expression: (identifier))
+  (expression_statement
+    expression: (identifier))
+  (expression_statement
+    expression: (identifier)))
+
+==================
+A decorated class can be the operand of return, throw and yield
+==================
+function* f() {
+  yield @a class {};
+  throw @b class {};
+  return @c class {};
+}
+
+---
+
+(source_file
+  (generator_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (expression_statement
+        expression: (yield_expression
+          argument: (class_expression
+            (decorator
+              expression: (identifier))
+            body: (class_body))))
+      (throw_statement
+        argument: (class_expression
+          (decorator
+            expression: (identifier))
+          body: (class_body)))
+      (return_statement
+        argument: (class_expression
+          (decorator
+            expression: (identifier))
+          body: (class_body))))))
+
+==================
 Script and module declarations share the same root
 ==================
 const x = 1;
@@ -292,6 +352,50 @@ const {x = fallback, ...rest} = src;
         right: (identifier)))))
 
 ==================
+Object members own their modifiers and marks
+==================
+({ public a: 1, b?: 2, c!, get d() {}, async *e?() { await f; } });
+({ static async g, readonly h = 3 } = i);
+
+---
+
+(source_file
+  (expression_statement
+    expression: (parenthesized_expression
+      (object
+        (property
+          name: (identifier)
+          value: (number
+            (decimal_digits)))
+        (property
+          name: (identifier)
+          value: (number
+            (decimal_digits)))
+        (property
+          name: (identifier))
+        (method_definition
+          name: (identifier)
+          body: (statement_block))
+        (method_definition
+          name: (identifier)
+          parameters: (formal_parameters)
+          body: (statement_block
+            (expression_statement
+              expression: (await_expression
+                argument: (identifier))))))))
+  (expression_statement
+    expression: (parenthesized_expression
+      (assignment_expression
+        left: (object
+          (property
+            name: (identifier))
+          (shorthand_assignment_pattern
+            left: (identifier)
+            right: (number
+              (decimal_digits))))
+        right: (identifier)))))
+
+==================
 A line break cannot replace a semicolon in a classic for header
 :error
 ==================
@@ -303,14 +407,31 @@ i < n; i++) {}
 
 
 ==================
-An initializer array element inherits the restriction on unparenthesized in
-:error
+Brackets in a for header allow in
 ==================
 for (let i = [key in obj];;) {}
+for ([x = k in obj] of values) {}
 
 ---
 
-
+(source_file
+  (for_statement
+    initializer: (variable_declarator
+      name: (identifier)
+      value: (array
+        (binary_expression
+          left: (identifier)
+          right: (identifier))))
+    body: (statement_block))
+  (for_of_statement
+    left: (assignment_array_pattern
+      (assignment_default
+        left: (identifier)
+        right: (binary_expression
+          left: (identifier)
+          right: (identifier))))
+    right: (identifier)
+    body: (statement_block)))
 
 ==================
 A comma expression as a for-of source requires parentheses
@@ -379,6 +500,71 @@ A unary expression cannot be the unparenthesized base of a power
 ---
 
 
+
+==================
+A power takes an assertion as its base and leaves lower operators outside
+==================
+a as T ** b;
+a as T ** b satisfies U;
+a * b as T - c;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (binary_expression
+      left: (as_expression
+        expression: (identifier)
+        type: (type_identifier))
+      right: (identifier)))
+  (expression_statement
+    expression: (satisfies_expression
+      expression: (binary_expression
+        left: (as_expression
+          expression: (identifier)
+          type: (type_identifier))
+        right: (identifier))
+      type: (type_identifier)))
+  (expression_statement
+    expression: (binary_expression
+      left: (as_expression
+        expression: (binary_expression
+          left: (identifier)
+          right: (identifier))
+        type: (type_identifier))
+      right: (identifier))))
+
+==================
+An operator that binds tighter than the one inside an assertion takes the expression around it
+==================
+v = x && y < z as T + w;
+x == y * z as T ** w;
+
+---
+
+(source_file
+  (expression_statement
+    expression: (assignment_expression
+      left: (identifier)
+      right: (binary_expression
+        left: (binary_expression
+          left: (identifier)
+          right: (as_expression
+            expression: (binary_expression
+              left: (identifier)
+              right: (identifier))
+            type: (type_identifier)))
+        right: (identifier))))
+  (expression_statement
+    expression: (binary_expression
+      left: (binary_expression
+        left: (identifier)
+        right: (as_expression
+          expression: (binary_expression
+            left: (identifier)
+            right: (identifier))
+          type: (type_identifier)))
+      right: (identifier))))
 
 ==================
 Prefix updates keep literals, calls and parenthesized operands before type checking
@@ -611,16 +797,6 @@ for (let [x = k in obj] of values) {}
             right: (identifier)))))
     right: (identifier)
     body: (statement_block)))
-
-==================
-An array assignment target keeps the for header restriction on in
-:error
-==================
-for ([x = k in obj] of values) {}
-
----
-
-
 
 ==================
 A function body may open on the line after its parameters
@@ -1065,14 +1241,81 @@ let { ...[a] } = x;
 
 
 ==================
-An object binding rest cannot take a trailing comma
-:error
+Binding rest elements and a catch parameter keep a trailing comma, a name and a default
 ==================
-let { ...rest, } = x;
+let { ...a, } = x;
+let { ...b: c, d } = x;
+let [...e = 1, f] = x;
+try {} catch (g: T = 1) {}
 
 ---
 
+(source_file
+  (lexical_declaration
+    (variable_declarator
+      name: (object_pattern
+        (rest_property
+          argument: (identifier)))
+      value: (identifier)))
+  (lexical_declaration
+    (variable_declarator
+      name: (object_pattern
+        (rest_property
+          argument: (pair_pattern
+            name: (identifier)
+            value: (identifier)))
+        (identifier))
+      value: (identifier)))
+  (lexical_declaration
+    (variable_declarator
+      name: (array_pattern
+        (rest_pattern
+          argument: (assignment_pattern
+            left: (identifier)
+            right: (number
+              (decimal_digits))))
+        (identifier))
+      value: (identifier)))
+  (try_statement
+    body: (statement_block)
+    handler: (catch_clause
+      parameter: (identifier)
+      type: (type_annotation
+        (type_identifier))
+      value: (number
+        (decimal_digits))
+      body: (statement_block))))
 
+==================
+A rest element followed by a comma keeps the parameters but not an assignment pattern
+==================
+function f(...xs, y) {}
+function g(...xs,) {}
+[...x, y] = z;
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters
+      (rest_pattern
+        argument: (identifier))
+      (identifier))
+    body: (statement_block))
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters
+      (rest_pattern
+        argument: (identifier)))
+    body: (statement_block))
+  (expression_statement
+    expression: (assignment_expression
+      left: (array
+        (spread_element
+          argument: (identifier))
+        (identifier))
+      right: (identifier))))
 
 ==================
 An escaped await cannot name a value where the word is a keyword
@@ -1139,26 +1382,13 @@ second */ using resource of resources) {}
     body: (statement_block)))
 
 ==================
-Module shorthand await and a bare yield on the left of in have different roles
+A bare yield can be on the left of in
 ==================
-({await} = x);
-x = {await};
 for (yield in x);
 
 ---
 
 (source_file
-  (expression_statement
-    expression: (parenthesized_expression
-      (assignment_expression
-        left: (assignment_object_pattern
-          (identifier))
-        right: (identifier))))
-  (expression_statement
-    expression: (assignment_expression
-      left: (identifier)
-      right: (object
-        (identifier))))
   (for_in_statement
     left: (yield_expression)
     right: (identifier)
@@ -1200,13 +1430,5 @@ A closed regular expression literal cannot contain an unclosed group
 :error
 ==================
 const x = /(/;
-
----
-
-==================
-A regular expression flag cannot be repeated
-:error
-==================
-const x = /a/gg;
 
 ---

@@ -95,6 +95,61 @@ interface I { readonly name?: string }
           (predefined_type))))))
 
 ==================
+A type member keeps an initializer and an accessor in a type keeps its body
+==================
+interface I {
+  a: T = 1;
+  b
+  = 2;
+  get c() {}
+  set d(e) {}
+}
+
+---
+
+(source_file
+  (interface_declaration
+    name: (type_identifier)
+    body: (object_type
+      (property_signature
+        name: (identifier)
+        type: (type_annotation
+          (type_identifier))
+        value: (number
+          (decimal_digits)))
+      (property_signature
+        name: (identifier)
+        value: (number
+          (decimal_digits)))
+      (method_signature
+        name: (identifier)
+        body: (statement_block))
+      (method_signature
+        name: (identifier)
+        parameter: (identifier)
+        body: (statement_block)))))
+
+==================
+A get keyword before an initializer is a property name even with an escape
+==================
+interface I { g\u0065t = 1 }
+
+---
+
+(source_file
+  (interface_declaration
+    name: (type_identifier)
+    body: (object_type
+      (property_signature
+        name: (identifier
+          part: (identifier_text)
+          part: (escape_sequence
+            value: (hex4_digits))
+          part: (identifier_text))
+        value: (number
+          (decimal_digits))))))
+
+==================
 A type query refers to the value side of a qualified name
 ==================
 type Chosen = typeof ns.value;
@@ -108,6 +163,37 @@ type Chosen = typeof ns.value;
       name: (member_expression
         object: (identifier)
         property: (identifier)))))
+
+==================
+A type query can select private members
+==================
+class C {
+  a: typeof this.#p;
+  b: typeof x.#p.q;
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (class_field
+        name: (identifier)
+        type: (type_annotation
+          (type_query
+            name: (member_expression
+              object: (this)
+              property: (private_identifier)))))
+      (class_field
+        name: (identifier)
+        type: (type_annotation
+          (type_query
+            name: (member_expression
+              object: (member_expression
+                object: (identifier)
+                property: (private_identifier))
+              property: (identifier))))))))
 
 ==================
 A type reference can select the default export of an import
@@ -125,6 +211,47 @@ type Entry = import("m").default;
           (string
             (string_content))))
       name: (type_identifier))))
+
+==================
+A qualified type name can select private members
+==================
+type A = B.#p.C;
+type D = import("m").e.#p;
+type F = typeof import("m").g.#p.h;
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (nested_type_identifier
+      module: (nested_type_identifier
+        module: (type_identifier)
+        name: (private_identifier))
+      name: (type_identifier)))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (nested_type_identifier
+      module: (nested_type_identifier
+        module: (import_type
+          source: (literal_type
+            (string
+              (string_content))))
+        name: (type_identifier))
+      name: (private_identifier)))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (type_query
+      name: (member_expression
+        object: (member_expression
+          object: (member_expression
+            object: (import_type
+              source: (literal_type
+                (string
+                  (string_content))))
+            property: (identifier))
+          property: (private_identifier))
+        property: (identifier)))))
 
 ==================
 An import type takes a type and separates its attributes from the module name
@@ -169,9 +296,10 @@ interface I {
         type: (type_annotation
           (type_identifier)))
       (index_signature
-        name: (identifier)
-        index: (type_annotation
-          (predefined_type))
+        parameter: (typed_parameter
+          name: (identifier)
+          type: (type_annotation
+            (predefined_type)))
         type: (type_annotation
           (type_identifier)))
       (call_signature
@@ -205,9 +333,10 @@ class C {
     name: (type_identifier)
     body: (object_type
       (index_signature
-        name: (identifier)
-        index: (type_annotation
-          (predefined_type))
+        parameter: (typed_parameter
+          name: (identifier)
+          type: (type_annotation
+            (predefined_type)))
         type: (type_annotation
           (type_identifier)))
       (property_signature
@@ -219,9 +348,10 @@ class C {
     name: (identifier)
     body: (class_body
       (index_signature
-        name: (identifier)
-        index: (type_annotation
-          (predefined_type))
+        parameter: (typed_parameter
+          name: (identifier)
+          type: (type_annotation
+            (predefined_type)))
         type: (type_annotation
           (type_identifier)))
       (class_field
@@ -235,6 +365,8 @@ Conditional and inferred constraints each belong to their own type
 ==================
 type A = infer U extends string ? U : never;
 type B = T extends infer U extends string ? U : never;
+type C = infer U
+extends string;
 
 ---
 
@@ -255,7 +387,12 @@ type B = T extends infer U extends string ? U : never;
         name: (type_identifier)
         constraint: (predefined_type))
       consequence: (type_identifier)
-      alternative: (predefined_type))))
+      alternative: (predefined_type)))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (infer_type
+      name: (type_identifier)
+      constraint: (predefined_type))))
 
 ==================
 A function type in a union operand requires parentheses
@@ -283,6 +420,93 @@ type B = { [K in T]: U; };
       source: (type_identifier)
       type: (type_annotation
         (type_identifier))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (mapped_type
+      name: (type_identifier)
+      source: (type_identifier)
+      type: (type_annotation
+        (type_identifier)))))
+
+==================
+A signed readonly lets a reserved word or a private name bind the key of a mapped type
+==================
+type A = { +readonly [class in T]: U };
+type B = { -readonly [cl\u0061ss in T as in]?: U };
+type C = { +readonly [#p in T]: U };
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (mapped_type
+      name: (type_identifier)
+      source: (type_identifier)
+      type: (type_annotation
+        (type_identifier))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (mapped_type
+      name: (type_identifier
+        part: (identifier_text)
+        part: (escape_sequence
+          value: (hex4_digits))
+        part: (identifier_text))
+      source: (type_identifier)
+      alias: (type_identifier)
+      type: (type_annotation
+        (type_identifier))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (mapped_type
+      name: (private_identifier)
+      source: (type_identifier)
+      type: (type_annotation
+        (type_identifier)))))
+
+==================
+A mapped type keeps later members and an optional modifier on the next line
+==================
+type A = { [K in T]: U; a: V, [k]: W };
+type B = {
+  [K in T]: U
+  [k]
+};
+type C = {
+  [K in T]
+  -?: U
+};
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (mapped_type
+      name: (type_identifier)
+      source: (type_identifier)
+      type: (type_annotation
+        (type_identifier))
+      (property_signature
+        name: (identifier)
+        type: (type_annotation
+          (type_identifier)))
+      (property_signature
+        name: (computed_property_name
+          (identifier))
+        type: (type_annotation
+          (type_identifier)))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (mapped_type
+      name: (type_identifier)
+      source: (type_identifier)
+      type: (type_annotation
+        (type_identifier))
+      (property_signature
+        name: (computed_property_name
+          (identifier)))))
   (type_alias_declaration
     name: (type_identifier)
     value: (mapped_type
@@ -551,17 +775,6 @@ const f = <out>x;
         expression: (identifier)))))
 
 ==================
-A type parameter modifier requires its name on the same line
-:error
-==================
-type T<in
-U> = 1;
-
----
-
-
-
-==================
 An asserts keyword starts a predicate only before a same-line parameter
 ==================
 function f(): asserts is T {}
@@ -606,6 +819,64 @@ x {}
 ---
 
 
+
+==================
+A postfix type operator applies to the prefix or predicate around a type that cannot take it
+==================
+type A = asserts x[];
+type B = asserts this["k"];
+type C = asserts x is T[];
+type D = asserts x is infer T[];
+type E = this is A | infer T["k"];
+type F = !infer T!;
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (array_type
+      element: (asserts_predicate
+        parameter: (identifier))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (indexed_access_type
+      object: (asserts_predicate
+        parameter: (this))
+      index: (literal_type
+        (string
+          (string_content)))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (asserts_predicate
+      parameter: (identifier)
+      type: (array_type
+        element: (type_identifier))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (array_type
+      element: (asserts_predicate
+        parameter: (identifier)
+        type: (infer_type
+          name: (type_identifier)))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (indexed_access_type
+      object: (type_predicate
+        parameter: (this)
+        type: (union_type
+          left: (type_identifier)
+          right: (infer_type
+            name: (type_identifier))))
+      index: (literal_type
+        (string
+          (string_content)))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (type_operator
+      type: (type_operator
+        type: (infer_type
+          name: (type_identifier))))))
 
 ==================
 A type predicate requires is on the same line as its parameter
@@ -705,9 +976,10 @@ type X = { [await: string]: T };
     name: (type_identifier)
     value: (object_type
       (index_signature
-        name: (identifier)
-        index: (type_annotation
-          (predefined_type))
+        parameter: (typed_parameter
+          name: (identifier)
+          type: (type_annotation
+            (predefined_type)))
         type: (type_annotation
           (type_identifier))))))
 
@@ -810,46 +1082,28 @@ x = (b): (c) => d;
 
 
 ==================
-An escaped intrinsic is not the intrinsic keyword
-:error
+An escaped predefined type is a type name
 ==================
 type X = \u0069ntrinsic;
-
----
-
-
-
-==================
-An escaped predefined type is invalid as a standalone type
-:error
-==================
 let value: \u0061ny;
 
 ---
 
-
-
-==================
-A line break after readonly cannot introduce a getter in an interface
-:error
-==================
-interface I { readonly
-  get value(): T }
-
----
-
-
-
-==================
-A multiline comment after readonly cannot introduce a setter in an object type
-:error
-==================
-type I = { readonly /* split
-  */ set value(x: T) };
-
----
-
-
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (type_identifier
+      part: (escape_sequence
+        value: (hex4_digits))
+      part: (identifier_text)))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (type_identifier
+          part: (escape_sequence
+            value: (hex4_digits))
+          part: (identifier_text))))))
 
 ==================
 Readonly methods, member names and explicitly separated accessors
@@ -885,6 +1139,45 @@ interface I {
         name: (identifier)
         return_type: (type_annotation
           (type_identifier))))))
+
+==================
+A modifier belongs to the type member whose name it can modify
+==================
+type A = { export default function: T; static static: U; const enum: V };
+type B = {
+  const
+  enum
+  readonly
+  a
+};
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (object_type
+      (property_signature
+        name: (identifier)
+        type: (type_annotation
+          (type_identifier)))
+      (property_signature
+        name: (identifier)
+        type: (type_annotation
+          (type_identifier)))
+      (property_signature
+        name: (identifier)
+        type: (type_annotation
+          (type_identifier)))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (object_type
+      (property_signature
+        name: (identifier))
+      (property_signature
+        name: (identifier))
+      (property_signature
+        name: (identifier)))))
 
 ==================
 Bindings and qualified type names accept the same escaped spelling
@@ -924,9 +1217,10 @@ async function f() { type X = { [await: string]: T }; }
         name: (type_identifier)
         value: (object_type
           (index_signature
-            name: (identifier)
-            index: (type_annotation
-              (predefined_type))
+            parameter: (typed_parameter
+              name: (identifier)
+              type: (type_annotation
+                (predefined_type)))
             type: (type_annotation
               (type_identifier))))))))
 
@@ -1021,12 +1315,14 @@ class C { []; }
         type: (type_annotation
           (type_identifier)))
       (index_signature
-        name: (identifier)
-        index: (type_annotation
-          (type_identifier))
-        name: (identifier)
-        index: (type_annotation
-          (type_identifier))
+        parameter: (typed_parameter
+          name: (identifier)
+          type: (type_annotation
+            (type_identifier)))
+        parameter: (typed_parameter
+          name: (identifier)
+          type: (type_annotation
+            (type_identifier)))
         type: (type_annotation
           (type_identifier)))
       (property_signature
@@ -1044,6 +1340,33 @@ class C { []; }
     name: (identifier)
     body: (class_body
       (index_signature))))
+
+==================
+An index signature takes the same parameters as a function
+==================
+interface I { [public x: string, {b}: T = c, ...d?]: U }
+
+---
+
+(source_file
+  (interface_declaration
+    name: (type_identifier)
+    body: (object_type
+      (index_signature
+        parameter: (parameter_property
+          name: (identifier)
+          type: (type_annotation
+            (predefined_type)))
+        parameter: (typed_parameter
+          name: (object_pattern
+            (identifier))
+          type: (type_annotation
+            (type_identifier))
+          value: (identifier))
+        parameter: (typed_parameter
+          name: (identifier))
+        type: (type_annotation
+          (type_identifier))))))
 
 ==================
 A return predicate can name yield while this and asserts predicates also occur in other types
@@ -1207,6 +1530,28 @@ type Types = [void, void?, ...break];
         (type_identifier)))))
 
 ==================
+A tuple label can precede a rest type
+==================
+type T = [a: ...U, ...b: ...V];
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (tuple_type
+      (named_tuple_member
+        name: (identifier)
+        type: (type_annotation
+          (rest_type
+            (type_identifier))))
+      (named_tuple_member
+        name: (identifier)
+        type: (type_annotation
+          (rest_type
+            (type_identifier)))))))
+
+==================
 A trailing type question mark does not consume a tuple label or conditional separator
 ==================
 type R<T> = T extends U ? [x?: T] : T?;
@@ -1261,3 +1606,41 @@ type U = `a${`\x`}b`;
         type: (template_literal_type
           (invalid_escape_sequence)))
       (template_content))))
+
+==================
+A star is a predefined type and a dot can precede type arguments
+==================
+type A = * | B.<*>;
+let x: typeof c.<D>;
+let y: E.
+<F>z;
+
+---
+
+(source_file
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (union_type
+      left: (predefined_type)
+      right: (generic_type
+        name: (type_identifier)
+        type_arguments: (type_arguments
+          (predefined_type)))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (type_query
+          name: (identifier)
+          type_arguments: (type_arguments
+            (type_identifier))))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (generic_type
+          name: (type_identifier)))))
+  (expression_statement
+    expression: (type_assertion
+      type: (type_identifier)
+      expression: (identifier))))

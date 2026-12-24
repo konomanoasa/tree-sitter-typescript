@@ -61,6 +61,34 @@ import { type T, x } from "m";
       (string_content))))
 
 ==================
+An escaped as renames a type specifier or is the name after the modifier
+==================
+export {type a\u0073 b, type a\u0073, type as a\u0073 c};
+
+---
+
+(source_file
+  (export_declaration
+    clause: (named_exports
+      (export_specifier
+        name: (identifier)
+        part: (identifier_text)
+        part: (escape_sequence
+          value: (hex4_digits))
+        alias: (identifier))
+      (export_specifier
+        name: (identifier
+          part: (identifier_text)
+          part: (escape_sequence
+            value: (hex4_digits))))
+      (export_specifier
+        name: (identifier)
+        part: (identifier_text)
+        part: (escape_sequence
+          value: (hex4_digits))
+        alias: (identifier)))))
+
+==================
 An import alias owns its external module reference
 ==================
 import io = require("io");
@@ -272,6 +300,48 @@ import Value = Api.default;
 
 
 ==================
+Specifiers, an import expression and a namespace path can contain private names
+==================
+import { #a, b as #c } from "m";
+export { #a as #d };
+import #e = require("m");
+namespace a.#f.b {}
+
+---
+
+(source_file
+  (import_declaration
+    clause: (import_clause
+      (named_imports
+        (import_specifier
+          name: (private_identifier))
+        (import_specifier
+          name: (identifier)
+          alias: (private_identifier))))
+    source: (string
+      (string_content)))
+  (export_declaration
+    clause: (named_exports
+      (export_specifier
+        name: (private_identifier)
+        alias: (private_identifier))))
+  (import_declaration
+    source: (assignment_expression
+      left: (private_identifier)
+      right: (call_expression
+        function: (identifier)
+        arguments: (arguments
+          (string
+            (string_content))))))
+  (namespace_declaration
+    name: (nested_type_identifier
+      module: (nested_type_identifier
+        module: (type_identifier)
+        name: (private_identifier))
+      name: (type_identifier))
+    body: (namespace_body)))
+
+==================
 A default interface declaration requires a name
 :error
 ==================
@@ -400,6 +470,8 @@ A namespace path accepts reserved words and an import alias may start with requi
 namespace N.break {}
 import x = require.y;
 import y = require;
+import z = require
+`text`;
 
 ---
 
@@ -416,7 +488,13 @@ import y = require;
       name: (type_identifier)))
   (import_alias_declaration
     name: (identifier)
-    value: (type_identifier)))
+    value: (type_identifier))
+  (import_alias_declaration
+    name: (identifier)
+    value: (type_identifier))
+  (expression_statement
+    expression: (template_string
+      (template_content))))
 
 ==================
 An assignment starting with a literal is an import source and not an alias name

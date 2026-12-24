@@ -28,8 +28,10 @@
 
 [
   "this"
-  (super)
+  "super"
 ] @variable.builtin
+
+"@" @attribute
 
 [
   "'"
@@ -109,7 +111,6 @@
 ] @operator
 
 [
-  "const"
   "let"
   "var"
   "extends"
@@ -139,6 +140,7 @@
   "get"
   "set"
   "default"
+  "export"
   "in"
   "out"
 ] @keyword.modifier
@@ -182,6 +184,20 @@
     "in" @keyword.operator)
 ]
 
+[
+  (constructor_type
+    "new" @keyword.type)
+  (construct_signature
+    "new" @keyword.type)
+]
+
+[
+  (conditional_expression
+    ":" @operator)
+  (conditional_type
+    ":" @operator)
+]
+
 (for_in_statement
   "in" @keyword.repeat)
 
@@ -189,12 +205,10 @@
   [
     "target" @variable.member
     "meta" @variable.member
-    [
-      (identifier
-        !part) @variable.member
-      (identifier
-        (identifier_text) @variable.member)
-    ]
+    (identifier
+      !part) @variable.member
+    (identifier
+      (identifier_text) @variable.member)
   ])
 
 (template_substitution
@@ -267,6 +281,29 @@
       (identifier
         (identifier_text) @variable.parameter)
     ])
+  (decorated_parameter
+    [
+      (identifier
+        !part) @variable.parameter
+      (identifier
+        (identifier_text) @variable.parameter)
+    ])
+  (decorated_parameter
+    (assignment_pattern
+      left: [
+        (identifier
+          !part) @variable.parameter
+        (identifier
+          (identifier_text) @variable.parameter)
+      ]))
+  (decorated_parameter
+    (rest_pattern
+      argument: [
+        (identifier
+          !part) @variable.parameter
+        (identifier
+          (identifier_text) @variable.parameter)
+      ]))
   (arrow_function
     parameters: [
       (identifier
@@ -438,45 +475,37 @@
 [
   (property
     name: [
-      [
-        (identifier
-          !part) @property
-        (identifier
-          (identifier_text) @property)
-      ]
+      (identifier
+        !part) @property
+      (identifier
+        (identifier_text) @property)
       (string
         (string_content) @property)
     ])
   (class_field
     name: [
-      [
-        (identifier
-          !part) @variable.member
-        (identifier
-          (identifier_text) @variable.member)
-      ]
+      (identifier
+        !part) @variable.member
+      (identifier
+        (identifier_text) @variable.member)
       (string
         (string_content) @variable.member)
     ])
   (pair_pattern
     name: [
-      [
-        (identifier
-          !part) @property
-        (identifier
-          (identifier_text) @property)
-      ]
+      (identifier
+        !part) @property
+      (identifier
+        (identifier_text) @property)
       (string
         (string_content) @property)
     ])
   (assignment_pair
     name: [
-      [
-        (identifier
-          !part) @property
-        (identifier
-          (identifier_text) @property)
-      ]
+      (identifier
+        !part) @property
+      (identifier
+        (identifier_text) @property)
       (string
         (string_content) @property)
     ])
@@ -495,20 +524,16 @@
 
 (method_definition
   name: [
-    [
-      (identifier
-        !part) @function.method
-      (identifier
-        (identifier_text) @function.method)
-    ]
+    (identifier
+      !part) @function.method
+    (identifier
+      (identifier_text) @function.method)
     (string
       (string_content) @function.method)
-    [
-      (private_identifier
-        !part) @function.method
-      (private_identifier
-        (identifier_text) @function.method)
-    ]
+    (private_identifier
+      !part) @function.method
+    (private_identifier
+      (identifier_text) @function.method)
   ])
 
 [
@@ -536,18 +561,14 @@
         "?."
       ]
       property: [
-        [
-          (identifier
-            !part) @function.method.call
-          (identifier
-            (identifier_text) @function.method.call)
-        ]
-        [
-          (private_identifier
-            !part) @function.method.call
-          (private_identifier
-            (identifier_text) @function.method.call)
-        ]
+        (identifier
+          !part) @function.method.call
+        (identifier
+          (identifier_text) @function.method.call)
+        (private_identifier
+          !part) @function.method.call
+        (private_identifier
+          (identifier_text) @function.method.call)
       ]))
   (tagged_template
     tag: (member_expression
@@ -556,18 +577,14 @@
         "?."
       ]
       property: [
-        [
-          (identifier
-            !part) @function.method.call
-          (identifier
-            (identifier_text) @function.method.call)
-        ]
-        [
-          (private_identifier
-            !part) @function.method.call
-          (private_identifier
-            (identifier_text) @function.method.call)
-        ]
+        (identifier
+          !part) @function.method.call
+        (identifier
+          (identifier_text) @function.method.call)
+        (private_identifier
+          !part) @function.method.call
+        (private_identifier
+          (identifier_text) @function.method.call)
       ]))
 ]
 
@@ -702,16 +719,21 @@
 ] @character.special
 
 [
-  "export"
   "as"
   "defer"
   "from"
+  "module"
+  "namespace"
+  "require"
   "source"
   "with"
 ] @keyword.import
 
 (export_declaration
-  "default" @keyword.import)
+  [
+    "default"
+    "export"
+  ] @keyword.import)
 
 [
   (namespace_import
@@ -735,12 +757,10 @@
 
 (import_attribute
   key: [
-    [
-      (identifier
-        !part) @property
-      (identifier
-        (identifier_text) @property)
-    ]
+    (identifier
+      !part) @property
+    (identifier
+      (identifier_text) @property)
     (string
       (string_content) @property)
   ])
@@ -752,19 +772,51 @@
     (identifier_text) @type)
 ]
 
-(predefined_type
-  !part
-  _ @type.builtin)
+[
+  (nested_type_identifier
+    module: [
+      (type_identifier
+        !part) @module
+      (type_identifier
+        (identifier_text) @module)
+      (nested_type_identifier
+        name: [
+          (type_identifier
+            !part) @module
+          (type_identifier
+            (identifier_text) @module)
+        ])
+    ])
+  (namespace_declaration
+    name: [
+      (type_identifier
+        !part) @module
+      (type_identifier
+        (identifier_text) @module)
+      (nested_type_identifier
+        name: [
+          (type_identifier
+            !part) @module
+          (type_identifier
+            (identifier_text) @module)
+        ])
+      (string
+        (string_content) @module)
+    ])
+  (export_declaration
+    name: [
+      (identifier
+        !part) @module
+      (identifier
+        (identifier_text) @module)
+    ])
+]
 
 (predefined_type
-  (identifier_text) @type.builtin)
+  _ @type.builtin)
 
 ((predefined_type) @type.builtin
   (#eq? @type.builtin "intrinsic"))
-
-((predefined_type
-  !part) @type.builtin
-  (#match? @type.builtin "\\\\"))
 
 [
   (interface_declaration
@@ -788,6 +840,20 @@
       (type_identifier
         (identifier_text) @type.definition)
     ])
+  (infer_type
+    name: [
+      (type_identifier
+        !part) @type.definition
+      (type_identifier
+        (identifier_text) @type.definition)
+    ])
+  (mapped_type
+    name: [
+      (type_identifier
+        !part) @type.definition
+      (type_identifier
+        (identifier_text) @type.definition)
+    ])
   (enum_declaration
     name: [
       (identifier
@@ -798,6 +864,20 @@
 ]
 
 [
+  (type_predicate
+    parameter: [
+      (identifier
+        !part) @variable.parameter
+      (identifier
+        (identifier_text) @variable.parameter)
+    ])
+  (asserts_predicate
+    parameter: [
+      (identifier
+        !part) @variable.parameter
+      (identifier
+        (identifier_text) @variable.parameter)
+    ])
   (typed_parameter
     name: [
       (identifier
@@ -817,34 +897,32 @@
 [
   (property_signature
     name: [
-      [
-        (identifier
-          !part) @variable.member
-        (identifier
-          (identifier_text) @variable.member)
-      ]
+      (identifier
+        !part) @variable.member
+      (identifier
+        (identifier_text) @variable.member)
       (string
         (string_content) @variable.member)
     ])
   (enum_member
     name: [
-      [
-        (identifier
-          !part) @constant
-        (identifier
-          (identifier_text) @constant)
-      ]
+      (identifier
+        !part) @constant
+      (identifier
+        (identifier_text) @constant)
       (string
         (string_content) @constant)
     ])
   (method_signature
     name: [
-      [
-        (identifier
-          !part) @function.method
-        (identifier
-          (identifier_text) @function.method)
-      ]
+      (identifier
+        !part) @function.method
+      (identifier
+        (identifier_text) @function.method)
+      (private_identifier
+        !part) @function.method
+      (private_identifier
+        (identifier_text) @function.method)
       (string
         (string_content) @function.method)
     ])
@@ -854,12 +932,10 @@
   attributes: (object_type
     (property_signature
       name: [
-        [
-          (identifier
-            !part) @property
-          (identifier
-            (identifier_text) @property)
-        ]
+        (identifier
+          !part) @property
+        (identifier
+          (identifier_text) @property)
         (string
           (string_content) @property)
       ])))
@@ -868,9 +944,6 @@
   "type"
   "interface"
   "enum"
-  "namespace"
-  "module"
-  "declare"
   "implements"
 ] @keyword.type
 
@@ -885,7 +958,27 @@
   "public"
   "override"
   "accessor"
+  "const"
+  "declare"
 ] @keyword.modifier
+
+[
+  (lexical_declaration
+    "const" @keyword)
+  (for_statement
+    "const" @keyword)
+  (for_in_statement
+    "const" @keyword)
+  (for_of_statement
+    "const" @keyword)
+  (as_expression
+    "const" @keyword)
+  (type_assertion
+    "const" @keyword)
+]
+
+(ambient_declaration
+  "declare" @keyword.type)
 
 [
   "keyof"
@@ -896,8 +989,12 @@
   "asserts"
 ] @keyword.operator
 
-(as_expression
-  "as" @keyword.operator)
+[
+  (as_expression
+    "as" @keyword.operator)
+  (mapped_type
+    "as" @keyword.operator)
+]
 
 (type_operator
   "readonly" @keyword.operator)
