@@ -161,7 +161,8 @@ function unicodeEscapeBody($) {
     seq(
       token.immediate("{"),
       field("value", $.code_point),
-      token.immediate("}"),
+      // Prefer the ordinary closing brace when recovery enables both tokens.
+      token.immediate(prec(-1, "}")),
     ),
   );
 }
@@ -817,11 +818,14 @@ for (const mode of modes) {
     const prefix = exported ? "_exported" : "";
     for (const required of [true, false]) {
       const binding = required ? "named" : "optional";
-      functionBodies[`${prefix}_${binding}_${kind}_declaration`] = ($) =>
+      const name = `${prefix}_${binding}_${kind}_declaration`;
+      functionBodies[`${name}_head`] = ($) =>
         seq(
           functionHead($, mode, { required, declaration: true }),
-          $[`${prefix}_function_tail_${mode}`],
+          $[`${prefix}_signature_${mode}`],
         );
+      functionBodies[name] = ($) =>
+        seq($[`${name}_head`], choice(block($, mode), $._semicolon));
     }
   }
   functionBodies[`_exported_parameters_${mode}`] = ($) =>
@@ -840,12 +844,8 @@ for (const mode of modes) {
         alias($[`_exported_parameters_${mode}`], $.formal_parameters),
       ),
     );
-  for (const prefix of ["", "_exported"])
-    functionBodies[`${prefix}_function_tail_${mode}`] = ($) =>
-      seq(
-        $[`${prefix}_signature_${mode}`],
-        choice(block($, mode), $._semicolon),
-      );
+  functionBodies[`_function_tail_${mode}`] = ($) =>
+    seq($[`_signature_${mode}`], choice(block($, mode), $._semicolon));
   addScope(`_block_${mode}`, ($, outer) =>
     seq(alias($[`_open_${outer}_to_${mode}`], "{"), $._block_contents, "}"),
   );
@@ -1796,10 +1796,10 @@ function standaloneDeclare($, name) {
   );
 }
 
-function optionalOperand($, keyword, name, operand) {
+function jumpStatement($, keyword) {
   return seq(
     keyword,
-    optional(seq($._restricted_operand, field(name, operand))),
+    optional(seq($._restricted_operand, field("label", $._value_identifier))),
     $._semicolon,
   );
 }
@@ -2069,25 +2069,30 @@ const statements = {
       choice("global", alias($.escaped_identifier, "global")),
       choice(field("body", $.namespace_body), $._semicolon),
     ),
+  _namespace_head: ($) =>
+    seq(
+      boundedWord($, choice("namespace", "module")),
+      $._contextual_name_start,
+      field(
+        "name",
+        choice(
+          $._namespace_name,
+          alias($.private_namespace_name, $.nested_type_identifier),
+        ),
+      ),
+    ),
+  _module_head: ($) =>
+    seq(
+      boundedWord($, "module"),
+      $._contextual_name_start,
+      field("name", $.string),
+      optional(seq("with", field("attributes", $.object_type))),
+    ),
   _namespace_declaration_body: ($) =>
     choice(
+      seq($._namespace_head, field("body", $.namespace_body)),
       seq(
-        boundedWord($, choice("namespace", "module")),
-        $._contextual_name_start,
-        field(
-          "name",
-          choice(
-            $._namespace_name,
-            alias($.private_namespace_name, $.nested_type_identifier),
-          ),
-        ),
-        field("body", $.namespace_body),
-      ),
-      seq(
-        boundedWord($, "module"),
-        $._contextual_name_start,
-        field("name", $.string),
-        optional(seq("with", field("attributes", $.object_type))),
+        $._module_head,
         choice(field("body", $.namespace_body), $._semicolon),
       ),
     ),
@@ -2485,61 +2490,50 @@ const statements = {
       ),
     );
   },
+  // Keep the semicolon visible after a closing delimiter during recovery.
+  _statement_argument: ($) =>
+    seq(
+      $._restricted_operand,
+      field(
+        "argument",
+        choice($._expression, $.array, $.object, $.parenthesized_expression),
+      ),
+      $._semicolon,
+    ),
   return_statement: ($) =>
-    optionalOperand($, "return", "argument", $._expression),
+    seq("return", choice($._semicolon, $._statement_argument)),
   throw_statement: ($) =>
     seq(
       "throw",
       choice(
-        seq(
-          $._restricted_operand,
-          field("argument", $._expression),
-          $._semicolon,
-        ),
+        $._statement_argument,
         standaloneDeclare($, "argument"),
         prec.right(seq($._line_break, optional(";"))),
       ),
     ),
-  break_statement: ($) =>
-    optionalOperand($, "break", "label", $._value_identifier),
-  continue_statement: ($) =>
-    optionalOperand($, "continue", "label", $._value_identifier),
+  break_statement: ($) => jumpStatement($, "break"),
+  continue_statement: ($) => jumpStatement($, "continue"),
   debugger_statement: ($) => seq("debugger", $._semicolon),
+  _condition: ($) => seq("(", field("condition", $._expression), ")"),
   if_statement: ($) =>
     prec.right(
       seq(
         "if",
-        "(",
-        field("condition", $._expression),
-        ")",
+        $._condition,
         field("consequence", $._statement),
         optional(seq("else", field("alternative", $._statement))),
       ),
     ),
   while_statement: ($) =>
-    seq(
-      "while",
-      "(",
-      field("condition", $._expression),
-      ")",
-      field("body", $._statement),
-    ),
-  with_statement: ($) =>
-    seq(
-      "with",
-      "(",
-      field("object", $._expression),
-      ")",
-      field("body", $._statement),
-    ),
+    seq("while", $._condition, field("body", $._statement)),
+  _with_head: ($) => seq("with", "(", field("object", $._expression), ")"),
+  with_statement: ($) => seq($._with_head, field("body", $._statement)),
   do_statement: ($) =>
     seq(
       "do",
       field("body", $._statement),
       $._do_while,
-      "(",
-      field("condition", $._expression),
-      ")",
+      $._condition,
       choice(";", $._do_semicolon),
     ),
   _do_while: ($) => choice("while", $._unreachable_statement),
@@ -2601,12 +2595,10 @@ const statements = {
     ),
   _in_source: ($) => seq(boundedWord($, "in"), field("right", $._expression)),
   _of_source: ($) => seq(boundedWord($, "of"), field("right", $._ended_expr)),
+  _switch_head: ($) => seq("switch", "(", field("value", $._expression), ")"),
   switch_statement: ($) =>
     seq(
-      "switch",
-      "(",
-      field("value", $._expression),
-      ")",
+      $._switch_head,
       "{",
       repeat(choice($.switch_case, $.switch_default)),
       "}",
@@ -2631,7 +2623,7 @@ const statements = {
         field("finalizer", $.finally_clause),
       ),
     ),
-  catch_clause: ($) =>
+  _catch_head: ($) =>
     seq(
       "catch",
       optional(
@@ -2643,8 +2635,8 @@ const statements = {
           ")",
         ),
       ),
-      field("body", $.statement_block),
     ),
+  catch_clause: ($) => seq($._catch_head, field("body", $.statement_block)),
   finally_clause: ($) => seq("finally", field("body", $.statement_block)),
 };
 
@@ -2856,19 +2848,19 @@ const types = {
   intersection_type: ($) =>
     combinedType($._intersection, $._intersection_member, 2),
   _intersection_member: ($) => typeMember($, "&", $._prefix_type),
-  conditional_type: ($) =>
+  _conditional_type_check: ($) =>
     seq(
       field("check", $._union),
       alias($._conditional_extends, "extends"),
       field("extends", requiredType($, $._non_conditional_type)),
-      $._conditional_branches,
-    ),
-  _conditional_branches: ($) =>
-    seq(
       $._conditional_start,
       "?",
-      field("consequence", $._type),
-      ":",
+    ),
+  _conditional_type_consequence: ($) => seq(field("consequence", $._type), ":"),
+  conditional_type: ($) =>
+    seq(
+      $._conditional_type_check,
+      $._conditional_type_consequence,
       field("alternative", $._type),
     ),
   postfix_type_operator: ($) =>
@@ -3164,21 +3156,23 @@ const types = {
       optional(seq(choice(";", $._line_break_asi), $._object_type_contents)),
       "}",
     ),
+  _mapped_name: ($) =>
+    choice(
+      seq(
+        optional("readonly"),
+        $._open_bracket,
+        field("name", $._reference_name),
+      ),
+      seq(
+        choice("+", "-"),
+        "readonly",
+        $._open_bracket,
+        field("name", $._member_type_name),
+      ),
+    ),
   _mapped_member: ($) =>
     seq(
-      choice(
-        seq(
-          optional("readonly"),
-          $._open_bracket,
-          field("name", $._reference_name),
-        ),
-        seq(
-          choice("+", "-"),
-          "readonly",
-          $._open_bracket,
-          field("name", $._member_type_name),
-        ),
-      ),
+      $._mapped_name,
       $._mapped_source,
       optional($._mapped_optional),
       optional(field("type", $.type_annotation)),
