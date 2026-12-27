@@ -1,9 +1,5 @@
 {
   "parser_install_directories": ["parsers"],
-  "language_retrieval_patterns": ["/(queries)/[^/]+[.]scm$"],
-  "parser_aliases": {
-    "queries": "typescript"
-  },
   "valid_captures": {
     "highlights": {
       "attribute": "Annotations",
