@@ -1524,7 +1524,8 @@
     "typescript": {
       "version": "15.1.0",
       "sources": [
-        "https://www.unicode.org/Public/15.1.0/ucd/DerivedCoreProperties.txt"
+        "https://www.unicode.org/Public/15.1.0/ucd/DerivedCoreProperties.txt",
+        "https://www.unicode.org/Public/15.1.0/ucd/extracted/DerivedGeneralCategory.txt"
       ],
       "properties": {
         "ID_Continue": [
@@ -2959,6 +2960,15 @@
           [194560, 195101],
           [196608, 201546],
           [201552, 205743]
+        ],
+        "Space_Separator": [
+          [32, 32],
+          [160, 160],
+          [5760, 5760],
+          [8192, 8202],
+          [8239, 8239],
+          [8287, 8287],
+          [12288, 12288]
         ]
       }
     }

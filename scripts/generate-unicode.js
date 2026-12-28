@@ -26,14 +26,17 @@ function propertyRanges(text, property) {
   return mergeRanges(ranges);
 }
 
-async function identifiers(version) {
-  const source = `https://www.unicode.org/Public/${version}/ucd/DerivedCoreProperties.txt`;
-  const core = await readUcd(source);
+async function language(version, { spaces = false } = {}) {
+  const ucd = `https://www.unicode.org/Public/${version}/ucd`;
+  const sources = [`${ucd}/DerivedCoreProperties.txt`];
+  if (spaces) sources.push(`${ucd}/extracted/DerivedGeneralCategory.txt`);
+  const [core, categories] = await Promise.all(sources.map(readUcd));
   const properties = {
     ID_Continue: propertyRanges(core, /^ID_Continue$/),
     ID_Start: propertyRanges(core, /^ID_Start$/),
   };
-  return { version, sources: [source], properties };
+  if (spaces) properties.Space_Separator = propertyRanges(categories, /^Zs$/);
+  return { version, sources, properties };
 }
 
 const check = process.argv[2] === "--check";
@@ -41,8 +44,8 @@ if (process.argv.length !== (check ? 3 : 2))
   throw new Error("Usage: node scripts/generate-unicode.js [--check]");
 
 const [js_regex, typescript] = await Promise.all([
-  identifiers("18.0.0"),
-  identifiers("15.1.0"),
+  language("18.0.0"),
+  language("15.1.0", { spaces: true }),
 ]);
 const data = { languages: { js_regex, typescript } };
 const json = JSON.stringify(data, null, 2).replace(

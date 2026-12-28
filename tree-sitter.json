@@ -4,7 +4,7 @@
     {
       "name": "typescript",
       "title": "TypeScript",
-      "scope": "source.ts",
+      "scope": "source.typescript",
       "path": ".",
       "file-types": ["ts"],
       "highlights": "queries/highlights.scm",

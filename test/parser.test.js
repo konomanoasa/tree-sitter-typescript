@@ -98,6 +98,101 @@ test("iteration targets prefer patterns and retain other complete literals", () 
     assert.equal(parser.parse(source).rootNode.hasError, true, source);
 });
 
+test("every target in a chain of 40 destructuring assignments is a pattern", () => {
+  const parser = createParser();
+  for (const [target, type] of [
+    ["[a]", "assignment_array_pattern"],
+    ["{ a }", "assignment_object_pattern"],
+  ]) {
+    const source = `x = ${`${target} = `.repeat(40)}b;`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.equal(root.descendantsOfType(type).length, 40, source);
+    assert.deepEqual(root.descendantsOfType(["array", "object"]), [], source);
+  }
+});
+
+test("nested literals can be parameter defaults of an arrow function with a return type", () => {
+  const parser = createParser();
+  for (const [source, outer, inner] of [
+    ["(a = [b, [c]]): T => d;", "[b, [c]]", "[c]"],
+    ["x = async (a = { b: [1] }): Promise<T> => c;", "{ b: [1] }", "[1]"],
+    ["x = <T>({ a = [b, [c]] }): T => d;", "[b, [c]]", "[c]"],
+    [
+      "function* f() { yield (a = [b, { c }]): T => d; }",
+      "[b, { c }]",
+      "{ c }",
+    ],
+    ["x = y ? (a = [b, [c]]) : T => d;", "[b, [c]]", "[c]"],
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.equal(root.descendantsOfType("arrow_function").length, 1, source);
+    assert.deepEqual(
+      root.descendantsOfType(["array", "object"]).map((node) => node.text),
+      [outer, inner],
+      source,
+    );
+  }
+});
+
+test("a destructuring target is a pattern inside a parameter default and after a line break", () => {
+  const parser = createParser();
+  for (const [source, ...patterns] of [
+    ["x = (a, b = [[a, { a } = a]]): T => c;", "{ a }"],
+    ["x = (a = { b, c: [d] = e } = f): T => g;", "{ b, c: [d] = e }", "[d]"],
+    ["x =\n[a,\n[b]] = c;", "[a,\n[b]]", "[b]"],
+    ["for (\n[a] of b);", "[a]"],
+    ["[[a + b] = c] = d;"],
+    ["({ ...{ a } } = b);"],
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(
+      root
+        .descendantsOfType([
+          "assignment_array_pattern",
+          "assignment_object_pattern",
+        ])
+        .map((node) => node.text),
+      patterns,
+      source,
+    );
+  }
+});
+
+test("a division or a regular expression inside a pattern does not hide its end", () => {
+  const parser = createParser();
+  for (const [source, type] of [
+    ["[a = {} / b, [c]] = d;", "assignment_array_pattern"],
+    ["[a = {} / /]/.b, [c]] = d;", "assignment_array_pattern"],
+    ["[[a = {} / b].c] = d;", "assignment_array_pattern"],
+    ["({ a = <T>{} / b, c: [d] } = e);", "assignment_object_pattern"],
+    ["[a = () => { let b: T\n/]/ }] = c;", "assignment_array_pattern"],
+    ["[a = () => { b: while (c) /]/ }] = d;", "assignment_array_pattern"],
+    ["[a = {} / b, c + d] = e;", "array"],
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const assignment = root.descendantsOfType("assignment_expression")[0];
+    assert.equal(assignment?.childForFieldName("left")?.type, type, source);
+  }
+});
+
+test("a pattern can be nested 256 levels deep and hold 65 arrow functions with return types", () => {
+  const parser = createParser();
+  for (const [source, type] of [
+    [`${"[".repeat(256)}a${"]".repeat(256)} = b;`, "assignment_array_pattern"],
+    [`${"[".repeat(257)}a${"]".repeat(257)} = b;`, "array"],
+    [`[${"a = (b): T => c, ".repeat(65)}d] = e;`, "assignment_array_pattern"],
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const assignment = root.namedChild(0)?.namedChild(0);
+    assert.equal(assignment?.childForFieldName("left")?.type, type, source);
+  }
+});
+
 test("iteration declarations distinguish a binding named of from an empty list", () => {
   const parser = createParser();
   for (const keyword of ["let", "const", "var", "await using"]) {
@@ -454,8 +549,7 @@ test("a modifier introduces the first parameter of an arrow function and a funct
   const parser = createParser();
   for (const [parameter, name] of [
     ["public {a}", "{a}"],
-    ["public [a]", "[a]"],
-    ["public readonly {a}", "{a}"],
+    ["public readonly [a]", "[a]"],
     ["readonly /* gap */ ...rest: T[]", "rest"],
     ["public /*\n*/ {x}", "{x}"],
     ["async x", "x"],
@@ -477,13 +571,16 @@ test("a modifier introduces the first parameter of an arrow function and a funct
     "(x, public {a}) => 1;",
     "(x, async y, in z) => 1;",
     "(x, export ...y) => 1;",
-    "(export [a]) => 1;",
+    "(export {a}) => 1;",
     "(default @d x) => 1;",
     "(public: T) => 1;",
     "(async) => 1;",
     "(public [a]);",
+    "<T>(public [a]) => 1;",
   ])
     assert.equal(parser.parse(source).rootNode.hasError, false, source);
+  for (const source of ["(public [a]) => 1;", "async (public [a]) => 1;"])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
 });
 
 test("await and yield cannot begin the parameters of an arrow function where they are operators", () => {
@@ -566,6 +663,18 @@ test("the token after the matching parenthesis decides between parameters and an
     "b<T> / 2",
     "b as void / 2",
     "b as () => void / 2",
+    "b as if / 2",
+    "b as T? / 2",
+    "b as * / 2",
+    "() => { type B = if\n(c) / 2 }",
+    '() => { let b: T\n/"/ }, c = "}) + "',
+    '() => { b: while (c) /"/ }, c = "}) + "',
+    'async () => { for await (b of c) /"/ }, c = "}) + "',
+    '() => { b\n++/"/.c }, c = "}) + "',
+    '() => { b\n!/"/ }, c = "}) + "',
+    '() => { import b from /"/ }, c = "}) + "',
+    '() => { import source /"/ }, c = "}) + "',
+    'class B implements /"/ {}, c = "}) + "',
   ]) {
     const list = `(a = ${value})`;
     const parameters = parser.parse(`x = ${list} => c / d;`).rootNode;
@@ -665,6 +774,26 @@ test("await at the head of for is a name in an ordinary function unless it decla
   }
 });
 
+test("await and yield in an ordinary function operate on a number but divide by it after a slash", () => {
+  const parser = createParser();
+  for (const name of ["await", "yield"])
+    for (const [expression, type] of [
+      [`${name} 1`, `${name}_expression`],
+      [`${name} .5`, `${name}_expression`],
+      [`${name} /1`, "binary_expression"],
+      [`${name} /.5 / a`, "binary_expression"],
+    ]) {
+      const source = `function f() { x = ${expression}; }`;
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      const right = root
+        .descendantsOfType("assignment_expression")[0]
+        ?.childForFieldName("right");
+      assert.equal(right?.type, type, source);
+      assert.equal(right?.text, expression, source);
+    }
+});
+
 test("each level of nested parentheses follows its own arrow", () => {
   const parser = createParser();
   for (const [source, ...expected] of [
@@ -740,6 +869,8 @@ test("a colon after parentheses starts a return type only when an arrow follows 
     ["([b, c]) => d => e : f", "([b, c]) => d"],
     ["{ b() {} }"],
     ["b is c => d : e", "b is c"],
+    ["b ? c => d : e"],
+    ["keyof ?b => d : e", "keyof ?b"],
   ]) {
     const source = `x = y ? (a) : ${alternative};`;
     const root = parser.parse(source).rootNode;
@@ -758,6 +889,123 @@ test("a colon after parentheses starts a return type only when an arrow follows 
     );
     if (!type)
       assert.equal(node.childForFieldName("alternative")?.text, alternative);
+  }
+});
+
+test("a typed arrow function in the true branch ends in front of the colon in any layout", () => {
+  const parser = createParser();
+  for (const [source, ...arrows] of [
+    ["x = a ? (b): T => (c) : U => d;", "(b): T => (c)", "U => d"],
+    ["x = a ? (b): T => ({ b }) : c => d;", "(b): T => ({ b })", "c => d"],
+    ["x = a ? (b): T => { c } : U => d;", "(b): T => { c }", "U => d"],
+    [
+      "x = a ? ({ b }: B): T => (c) : U => d;",
+      "({ b }: B): T => (c)",
+      "U => d",
+    ],
+    ["x = a ? <V>(b): T => (c) : U => d;", "<V>(b): T => (c)", "U => d"],
+    ["x = a ? async (b): T => (c) : U => d;", "async (b): T => (c)", "U => d"],
+    [
+      "x = a ? async <V>(b): T => (c) : U => d;",
+      "async <V>(b): T => (c)",
+      "U => d",
+    ],
+    [
+      "x = a ? (b = {} / 1): T => (c) : U => d;",
+      "(b = {} / 1): T => (c)",
+      "U => d",
+    ],
+    ["x = a ? a ? (b): T => c : (d) : U => e;", "(b): T => c", "U => e"],
+    ["x = a ? b ? (c: C): T => d : e : f;", "(c: C): T => d"],
+    ["x = a ? (b) : T => { c };", "T => { c }"],
+    ["x = a ? (readonly[b]) : T => c;", "T => c"],
+    [
+      "x = a ? (b) : T => a ? (c): U => d : (e);",
+      "T => a ? (c): U => d : (e)",
+      "(c): U => d",
+    ],
+    [
+      "x = a ? (b) : T => () => (c): U => d;",
+      "T => () => (c): U => d",
+      "() => (c): U => d",
+      "(c): U => d",
+    ],
+    [
+      "x = a ? async (b) : T => (await = c): U => d;",
+      "T => (await = c): U => d",
+      "(await = c): U => d",
+    ],
+  ])
+    for (const [gap, inserted] of [
+      [" ", " "],
+      [" : ", ":"],
+      [": ", "/* c */ :\n"],
+      ["(", "(\n"],
+    ]) {
+      const text = source.replaceAll(gap, inserted);
+      const root = parser.parse(text).rootNode;
+      assert.equal(root.hasError, false, text);
+      assert.deepEqual(
+        root.descendantsOfType("arrow_function").map((node) => node.text),
+        arrows.map((arrow) => arrow.replaceAll(gap, inserted)),
+        text,
+      );
+    }
+});
+
+test("parentheses with a return type stay an arrow function where no colon can follow", () => {
+  const parser = createParser();
+  for (const { source, hasError } of [
+    { source: "switch (a) { case (b): T => c: d }", hasError: false },
+    { source: "switch (a) { case (b): T => c }", hasError: true },
+    { source: "x = a ? b ? (c): T => d : e : f;", hasError: false },
+    { source: "x = a ? b ? (c): T => d : e;", hasError: true },
+    { source: "x = a ? (b: B): T => c : d;", hasError: false },
+    { source: "x = a ? (b: B): T => c;", hasError: true },
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, hasError, source);
+});
+
+test("angle brackets without type parameters start an assertion or a call in the true branch", () => {
+  const parser = createParser();
+  for (const [source, type, consequence, alternative] of [
+    ["x = a ? <V>(b): T => c : d;", "arrow_function", "<V>(b): T => c", "d"],
+    [
+      "x = a ? <{}>(b) : T => (c): U => d;",
+      "type_assertion",
+      "<{}>(b)",
+      "T => (c): U => d",
+    ],
+    [
+      "x = a ? b ? <T[]>(c) : U => d : e;",
+      "type_assertion",
+      "<T[]>(c)",
+      "U => d",
+    ],
+    [
+      "x = a ? async <>(b) : T => (c): U => d;",
+      "call_expression",
+      "async <>(b)",
+      "T => (c): U => d",
+    ],
+    [
+      "x = a ? b ? async <V[]>(c) : T => d : e;",
+      "call_expression",
+      "async <V[]>(c)",
+      "T => d",
+    ],
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const node = root.descendantsOfType("conditional_expression").at(-1);
+    const branch = node?.childForFieldName("consequence");
+    assert.equal(branch?.type, type, source);
+    assert.equal(branch?.text, consequence, source);
+    assert.equal(
+      node?.childForFieldName("alternative")?.text,
+      alternative,
+      source,
+    );
   }
 });
 
@@ -792,6 +1040,32 @@ test("async begins an arrow function only if an arrow follows its parameters", (
         source,
       );
     }
+});
+
+test("an angle bracket after async starts an arrow function only with complete type parameters", () => {
+  const parser = createParser();
+  for (const { source, types } of [
+    {
+      source: "f(async < a, () => b);",
+      types: ["binary_expression", "arrow_function"],
+    },
+    {
+      source: "f(async < a.b, (c) => d > e);",
+      types: ["binary_expression", "arrow_function"],
+    },
+    { source: "f(async<T, () => U>(x));", types: ["call_expression"] },
+    { source: "f(async<T, U>(x));", types: ["call_expression"] },
+    { source: "f(async<T, U>(x) => y);", types: ["arrow_function"] },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const [list] = root.descendantsOfType("arguments");
+    assert.deepEqual(
+      list?.namedChildren.map((node) => node.type),
+      types,
+      source,
+    );
+  }
 });
 
 test("decorators and modifiers keep their order on the declaration", () => {
@@ -1215,6 +1489,7 @@ test("parameter decorators in a module read await as an operator except in an am
         "function f(@d(await(v)) x) {}",
         "declare class C { m(@d(await) x): void; }",
         "declare class C { constructor(@d({await}) x); [await]: T }",
+        "declare interface I { m(@d(await(v)) x): void; }",
       ],
     },
     {
@@ -1223,6 +1498,7 @@ test("parameter decorators in a module read await as an operator except in an am
         "function f(@d({await}) x) {}",
         "class C { m(@d(await) x) {} }",
         "export declare class C { m(@d(await) x): void; }",
+        "declare interface I { m(@d(await) x): void; }",
         String.raw`function f(@d(\u0061wait) x) {}`,
         String.raw`class C { @d(\u0061wait) m() {} }`,
       ],
@@ -1396,6 +1672,37 @@ test("methods and nested arrows own the context of their default expressions", (
   );
 });
 
+test("a type reads await and yield as names in every enclosing function", () => {
+  const parser = createParser();
+  for (const name of ["await", "yield"])
+    for (const type of [
+      `([a = ${name}]) => T`,
+      `({a = ${name}}) => T`,
+      `<T extends -${name}>() => T`,
+      `{ [K in T]: U; [${name}]: T }`,
+      `{ [K in T]; m(): ${name} is T }`,
+      `import("m", { with: { a: ${name} } })`,
+    ])
+      for (const statement of [
+        `let x: ${type};`,
+        `f<${type}>(x);`,
+        `x = (a): ${type} => b;`,
+      ])
+        for (const source of [
+          statement,
+          `async function g() { ${statement} }`,
+          `function* g() { ${statement} }`,
+        ]) {
+          const root = parser.parse(source).rootNode;
+          assert.equal(root.hasError, false, source);
+          assert.deepEqual(
+            root.descendantsOfType(["await_expression", "yield_expression"]),
+            [],
+            source,
+          );
+        }
+});
+
 test("a computed name reads a bare await as a name only outside the await context", () => {
   const parser = createParser();
   for (const source of [
@@ -1428,7 +1735,7 @@ test("a computed name reads a bare await as a name only outside the await contex
     assert.equal(parser.parse(source).rootNode.hasError, true, source);
 });
 
-test("an ambient variable reads await as an operator only in front of an operand", () => {
+test("an ambient interface or variable reads await as an operator only in front of an operand", () => {
   const parser = createParser();
   for (const [name, type] of [
     ["await", "identifier"],
@@ -1438,15 +1745,80 @@ test("an ambient variable reads await as an operator only in front of an operand
     ["await<T>", "instantiation_expression"],
     ["aw\\u0061it(k)", "call_expression"],
     ["yield(k)", "call_expression"],
+    ["await()", "call_expression"],
+    ["await<T>()", "call_expression"],
+    ["await\nin k", "binary_expression"],
+    ["await! instanceof k", "binary_expression"],
+    ["await++ + k", "binary_expression"],
+    ["await < f(a) > k", "binary_expression"],
+    ["await < a, b > k", "sequence_expression"],
     ["await(k)", "await_expression"],
+    ["await --k", "await_expression"],
+    ["await - -k", "await_expression"],
     ["await !k", "await_expression"],
     ["await <T>k", "await_expression"],
+    ["await <{ [a / b]: T }>k", "await_expression"],
+    ["await <{ [a > b]: T }>k", "await_expression"],
     ["await /k/g", "await_expression"],
   ]) {
-    const root = parser.parse(`declare let { [${name}]: a }: T;`).rootNode;
-    assert.equal(root.hasError, false, name);
-    const computed = root.descendantsOfType("computed_property_name")[0];
-    assert.equal(computed.namedChild(0)?.type, type, name);
+    for (const source of [
+      `declare let { [${name}]: a }: T;`,
+      `declare interface I { [${name}]: T }`,
+    ]) {
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      const computed = root.descendantsOfType("computed_property_name")[0];
+      assert.equal(computed.namedChild(0)?.type, type, source);
+    }
+  }
+});
+
+test("a constraint begins with the operator await in an ambient declaration other than a class", () => {
+  const parser = createParser();
+  for (const { operand, type } of [
+    { operand: " a", type: "await_expression" },
+    { operand: "(a)", type: "await_expression" },
+    { operand: "[]", type: "await_expression" },
+    { operand: "", type: "type_identifier" },
+    { operand: ".a", type: "nested_type_identifier" },
+  ])
+    for (const [head, tail] of [
+      ["declare interface I<T extends await", "> {}"],
+      ["declare interface I { m<T extends await", ">(): U }"],
+      ["declare let x = class<T extends await", "> {};"],
+      ["declare let x = <T extends await", ">() => 1;"],
+    ]) {
+      const source = head + operand + tail;
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      const parameter = root.descendantsOfType("type_parameter")[0];
+      assert.equal(
+        parameter.childForFieldName("constraint")?.type,
+        type,
+        source,
+      );
+    }
+  for (const { source, hasError } of [
+    { source: "declare class C<T extends await[]> {}", hasError: false },
+    { source: "declare class C<T extends await a> {}", hasError: true },
+    {
+      source: "declare let x = function () { class C<T extends await a> {} };",
+      hasError: true,
+    },
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, hasError, source);
+});
+
+test("an ambient variable finds an operand of await behind up to 16 type assertions", () => {
+  const parser = createParser();
+  for (const { count, operators } of [
+    { count: 16, operators: 1 },
+    { count: 17, operators: 0 },
+  ]) {
+    const source = `declare let x = await ${"<T>".repeat(count)}a;`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false);
+    assert.equal(root.descendantsOfType("await_expression").length, operators);
   }
 });
 
@@ -1492,7 +1864,7 @@ test("await with an operand is a call only in the ordinary contexts of a module"
     },
     {
       source: "declare interface I { [await(a)]: T }\nawait(b)",
-      types: ["call_expression", "await_expression"],
+      types: ["await_expression", "await_expression"],
     },
     {
       source: "declare let { a = await(b) }: T, c = await(d);",
@@ -2244,6 +2616,24 @@ test("a question mark after an assertion belongs to the type or the conditional 
   }
 });
 
+test("an asserted target takes a postfix operator only on the line of its operand", () => {
+  const parser = createParser();
+  for (const [operand, assertion] of [
+    ["[a, -b", " as T] = x;"],
+    ["({ a, b: c + d", " satisfies T } = x);"],
+    ["for (void a", " as T of b);"],
+  ])
+    for (const operator of ["++", "--"])
+      for (const { gap, hasError } of [
+        { gap: "", hasError: false },
+        { gap: "\n", hasError: true },
+        { gap: "/*\n*/", hasError: true },
+      ]) {
+        const source = `${operand}${gap}${operator}${assertion}`;
+        assert.equal(parser.parse(source).rootNode.hasError, hasError, source);
+      }
+});
+
 test("only an update expression can be the base of a power through assertions", () => {
   const parser = createParser();
   for (const source of [
@@ -2278,6 +2668,23 @@ test("new takes a meta property but an import call only inside parentheses", () 
   ])
     for (const source of sources)
       assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
+});
+
+test("a meta property holds defer as its phase in every position", () => {
+  const parser = createParser();
+  for (const source of [
+    "import.defer;",
+    "import.defer.x();",
+    "new import.defer;",
+    'new import.defer("m");',
+    "new import.defer.x();",
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const meta = root.descendantsOfType("meta_property")[0];
+    assert.equal(meta?.childForFieldName("phase")?.type, "defer", source);
+    assert.equal(meta?.childForFieldName("property"), null, source);
+  }
 });
 
 test("meta properties and the first qualifier of an import type allow a following keyword", () => {
@@ -2853,6 +3260,8 @@ test("type list starters, expression operands and declaration names restrict res
     ],
     ['type R = typeof import("x").default;', "import_type", 'import("x")'],
     ["f<function>(x);", "type_arguments", "<function>"],
+    ["for (<T extends in>() => 1;;);", "type_parameter", "T extends in"],
+    ["type R<T extends in> = T;", "type_parameter", "T extends in"],
   ]) {
     const root = parser.parse(source).rootNode;
     assert.equal(root.hasError, false, source);
@@ -2926,6 +3335,8 @@ test("generic arrow functions take the modifiers and names of other type paramet
     { source: "x = <out extends T ? A : B>value;", hasError: false },
     { source: "x = <keyof extends[]>value;", hasError: false },
     { source: "x = <readonly export T>() => 1;", hasError: false },
+    { source: "x = <const \u00e9>() => 1;", hasError: false },
+    { source: "x = <out \ud842\udfb7, T>() => 1;", hasError: false },
     {
       source: "x = <readonly export extends T ? A : B>value;",
       hasError: false,
@@ -3004,7 +3415,7 @@ test("regular expression flags may repeat but cannot be unknown or combine u and
 test("regular expression group names use Unicode 18 in every flag mode", () => {
   const parser = createParser();
   for (const flags of ["", "u", "v"]) {
-    const name = "\u0558\u05c8";
+    const name = "\u0558\u05c8\u{105c0}";
     const source = `/(?<${name}>x)/${flags};`;
     const root = parser.parse(source).rootNode;
     assert.equal(root.hasError, false, source);
@@ -3020,17 +3431,31 @@ test("regular expression group names use Unicode 18 in every flag mode", () => {
 test("regular expression flags preserve the pattern body, supplementary identifier and lazy modifier", () => {
   const parser = createParser();
   for (const flags of ["", "u", "v"]) {
-    const root = parser.parse(`/(?<😀>a)\\1{2}?/${flags};`).rootNode;
+    const root = parser.parse(`/(?<𝒜>a)\\1{2}?/${flags};`).rootNode;
     assert.equal(root.hasError, false);
     const [pattern] = root.descendantsOfType("regex_pattern");
     assert.equal(pattern.childForFieldName("body")?.type, "regex_disjunction");
     assert.equal(
       pattern.descendantsOfType("regex_identifier_text")[0].text,
-      "😀",
+      "𝒜",
     );
     const [quantifier] = pattern.descendantsOfType("regex_quantifier");
     assert.equal(quantifier.childForFieldName("modifier")?.text, "?");
   }
+});
+
+test("a group name takes any surrogate pair only without the u and v flags", () => {
+  const parser = createParser();
+  for (const [source, valid] of Object.entries({
+    "/(?<😀>a)\\k<😀>/;": true,
+    "/(?<a😀>a)/;": true,
+    "/(?<\\u0061😀>a)/;": true,
+    "/(?<😀>a)/u;": false,
+    "/(?<a😀>a)/v;": false,
+    "/(?<\\u0061😀>a)/u;": false,
+    "/(?<a>a)\\k<a😀>/u;": false,
+  }))
+    assert.equal(parser.parse(source).rootNode.hasError, !valid, source);
 });
 
 test("const assertions keep compound types distinct from the bare keyword", () => {

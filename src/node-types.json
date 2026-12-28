@@ -15937,11 +15937,6 @@
     }
   },
   {
-    "type": "regex_identifier_text",
-    "named": true,
-    "fields": {}
-  },
-  {
     "type": "regex_identity_escape",
     "named": true,
     "fields": {},
@@ -16057,11 +16052,6 @@
         ]
       }
     }
-  },
-  {
-    "type": "regex_lone_unicode_property_name_or_value",
-    "named": true,
-    "fields": {}
   },
   {
     "type": "regex_nested_class",
@@ -16518,16 +16508,6 @@
         }
       ]
     }
-  },
-  {
-    "type": "regex_unicode_property_name",
-    "named": true,
-    "fields": {}
-  },
-  {
-    "type": "regex_unicode_property_value",
-    "named": true,
-    "fields": {}
   },
   {
     "type": "regex_unicode_property_value_expression",
@@ -23104,11 +23084,27 @@
     "named": true
   },
   {
+    "type": "regex_identifier_text",
+    "named": true
+  },
+  {
+    "type": "regex_lone_unicode_property_name_or_value",
+    "named": true
+  },
+  {
     "type": "regex_octal_digits",
     "named": true
   },
   {
     "type": "regex_source_character",
+    "named": true
+  },
+  {
+    "type": "regex_unicode_property_name",
+    "named": true
+  },
+  {
+    "type": "regex_unicode_property_value",
     "named": true
   },
   {

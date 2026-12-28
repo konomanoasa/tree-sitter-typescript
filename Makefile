@@ -9,7 +9,7 @@ DATADIR ?= $(PREFIX)/share
 INCLUDEDIR ?= $(PREFIX)/include
 LIBDIR ?= $(PREFIX)/lib
 PCLIBDIR ?= $(LIBDIR)/pkgconfig
-TS ?= tree-sitter
+NODE ?= node
 
 BUILD := bindings/c/build
 OBJECTS := $(BUILD)/parser.o $(BUILD)/scanner.o
@@ -46,7 +46,7 @@ $(BUILD):
 $(BUILD)/%.o: src/%.c src/tree_sitter/parser.h | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
-$(BUILD)/scanner.o: src/tokens.h src/tree_sitter/alloc.h src/tree_sitter/array.h
+$(BUILD)/scanner.o: src/tokens.h src/tree_sitter/alloc.h
 
 $(STATIC): $(OBJECTS)
 	$(AR) rcs $@ $^
@@ -91,4 +91,4 @@ clean:
 	$(RM) $(OBJECTS) $(STATIC) $(BUILD)/$(SHARED) $(BUILD)/$(SHARED).a $(PC)
 
 test:
-	$(TS) test
+	$(NODE) scripts/tree-sitter.js test-corpus --rebuild

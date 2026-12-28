@@ -18,11 +18,9 @@ setup(
                 "src/parser.c",
                 "src/scanner.c",
             ],
-            include_dirs=["src"],
             depends=[
                 "src/tokens.h",
                 "src/tree_sitter/alloc.h",
-                "src/tree_sitter/array.h",
                 "src/tree_sitter/parser.h",
             ],
             extra_compile_args=["/std:c17", "/utf-8"]

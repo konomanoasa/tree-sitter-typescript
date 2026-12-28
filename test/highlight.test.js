@@ -1,41 +1,26 @@
 import assert from "node:assert/strict";
-import {
-  mkdirSync,
-  mkdtempDisposableSync,
-  readFileSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import language from "@konomanoasa/tree-sitter-typescript";
 import Parser from "tree-sitter";
-import { root, run } from "./support/build.js";
+import { createTreeSitter, root } from "../scripts/tree-sitter.js";
 import { createParser } from "./support/parser.js";
 
 test("the CLI selects TypeScript for .ts and highlights type, value and contextual keyword roles", () => {
-  using scratch = mkdtempDisposableSync(
-    join(tmpdir(), "typescript-highlight-"),
-  );
-  const grammars = join(scratch.path, "parsers");
-  mkdirSync(grammars);
-  symlinkSync(root, join(grammars, "tree-sitter-typescript"), "junction");
+  using runner = createTreeSitter();
   const names = Object.keys(
     JSON.parse(readFileSync(join(root, ".tsqueryrc.json"), "utf8"))
       .valid_captures.highlights,
   );
-  const config = join(scratch.path, "config.json");
-  writeFileSync(
-    config,
-    JSON.stringify({
-      "parser-directories": [grammars],
-      theme: Object.fromEntries(names.map((name, index) => [name, index + 17])),
-    }),
+  const config = JSON.parse(readFileSync(runner.configPath, "utf8"));
+  config.theme = Object.fromEntries(
+    names.map((name, index) => [name, index + 17]),
   );
-  const captures = join(scratch.path, "captures.txt");
+  writeFileSync(runner.configPath, JSON.stringify(config));
+  const captures = join(runner.directory, "captures.txt");
   writeFileSync(captures, `${names.join("\n")}\n`);
-  const path = join(scratch.path, "example.ts");
+  const path = join(runner.directory, "example.ts");
   const segments = [
     ["declare", "keyword.type"],
     [" "],
@@ -236,25 +221,34 @@ test("the CLI selects TypeScript for .ts and highlights type, value and contextu
   ];
   const source = segments.map(([text]) => text).join("");
   writeFileSync(path, source);
-  const html = run(
-    process.execPath,
+  const parsed = runner.run(
+    ["parse", "--config-path", runner.configPath, "--quiet", path],
+    { cwd: runner.directory },
+  );
+  assert.ifError(parsed.error);
+  assert.equal(parsed.status, 0, parsed.stdout + parsed.stderr);
+  const result = runner.run(
     [
-      join(root, "scripts/tree-sitter.js"),
       "highlight",
       "--check",
       "--captures-path",
       captures,
       "--config-path",
-      config,
+      runner.configPath,
       "--html",
       "--layout",
       "fragment",
       "--style",
       "classes",
+      "--scope",
+      "source.typescript",
       path,
     ],
-    scratch.path,
+    { cwd: runner.directory },
   );
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  const html = result.stdout;
   const start = html.indexOf("<pre><code>");
   const end = html.indexOf("</code></pre>", start);
   assert.ok(start >= 0 && end >= start, html);
@@ -375,6 +369,59 @@ test("names take the role of the construct that declares, qualifies or refers to
       .captures(root)
       .findLast(({ node }) => node.text === word);
     assert.equal(last?.name, expected, `${source}: ${word}`);
+  }
+});
+
+test("a leaf without its owner keeps only the capture that every owner shares", () => {
+  const parser = createParser();
+  const query = new Parser.Query(language, language.HIGHLIGHTS_QUERY);
+  for (const { source, expected } of [
+    { source: "*", expected: [] },
+    { source: "-", expected: [] },
+    { source: "<", expected: [] },
+    { source: ":", expected: [] },
+    { source: "}", expected: [] },
+    { source: "void", expected: [] },
+    { source: "export", expected: [["export", "keyword"]] },
+    { source: "new", expected: [["new", "keyword"]] },
+    {
+      source: "x as",
+      expected: [
+        ["x", "variable"],
+        ["as", "keyword"],
+      ],
+    },
+    {
+      source: "x in",
+      expected: [
+        ["x", "variable"],
+        ["in", "keyword"],
+      ],
+    },
+    { source: "<number", expected: [["number", "type.builtin"]] },
+    {
+      source: "1e+",
+      expected: [
+        ["1", "number"],
+        ["e", "number"],
+      ],
+    },
+    {
+      source: "declare global x",
+      expected: [
+        ["declare", "keyword"],
+        ["global", "keyword.type"],
+        ["x", "variable"],
+      ],
+    },
+    { source: "\\p", expected: [["\\p", "character.special"]] },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, true, source);
+    const roles = new Map();
+    for (const { name, node } of query.captures(root))
+      roles.set(node.startIndex, [node.text, name]);
+    assert.deepEqual([...roles.values()], expected, source);
   }
 });
 

@@ -34,7 +34,7 @@ const cases = [
   },
   {
     name: "an unfinished mapped key alias preserves the preceding declaration",
-    source: "type X = { readonly [K in keyof T as F<K>]-?: T[K] };",
+    source: "type X<T> = { readonly [K in keyof T as F<K>]-?: T[K] };",
     remove: "K>]-?: T[K] };",
     kept: [before],
   },
@@ -78,6 +78,18 @@ const cases = [
     name: "an open switch case preserves the preceding declaration",
     source: "switch (x) { case 1: run(); }",
     remove: " }",
+    kept: [before],
+  },
+  {
+    name: "an open method body preserves the preceding declaration",
+    source: "class C { a() { f(); } }",
+    remove: " } }",
+    kept: [before],
+  },
+  {
+    name: "an open arrow body preserves the preceding declaration",
+    source: "run((x) => { f(); });",
+    remove: " });",
     kept: [before],
   },
   {
@@ -128,6 +140,27 @@ const cases = [
     name: "an open regexp group with a unique closing slash preserves both declarations",
     source: "const r = /()/;",
     remove: ")",
+    kept: both,
+  },
+  {
+    name: "a missing group name in a reference shows and preserves both declarations",
+    source: "const r = /(?<n>a)\\k<n>/u;",
+    remove: "k<n>",
+    insert: "k<>",
+    kept: both,
+  },
+  {
+    name: "a missing property name shows and preserves both declarations",
+    source: "const r = /\\p{L}/u;",
+    remove: "{L}",
+    insert: "{}",
+    kept: both,
+  },
+  {
+    name: "a space inside a group marker preserves both declarations",
+    source: "const r = /(?:a)b/;",
+    remove: "?:",
+    insert: "? :",
     kept: both,
   },
   {
@@ -216,4 +249,18 @@ test("the CLI checks TypeScript declaration boundaries and restores the original
       );
     });
   }
+
+  await t.test(
+    "an error that one hidden token would complete is visible",
+    () => {
+      for (const source of [
+        ";throw",
+        "do a;(x)",
+        "class C { @super\n x }",
+        "/(?<>a)/",
+        "/\\p{=Greek}/u",
+      ])
+        parse(source, 1);
+    },
+  );
 });

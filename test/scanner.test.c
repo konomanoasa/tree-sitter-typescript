@@ -42,7 +42,7 @@ static void function_and_regexp_context_survive_serialization(void) {
     .function_mode = GENERATOR_FUNCTION,
     .after_line_break = true,
     .async_declaration = true,
-    .ambient = AMBIENT_DECORATORS,
+    .ambient = AMBIENT_OPERANDS,
     .regexp = {
       .mode = REGEXP_V,
       .has_named_capture = true,
@@ -56,7 +56,7 @@ static void function_and_regexp_context_survive_serialization(void) {
   assert(restored.function_mode == GENERATOR_FUNCTION);
   assert(restored.after_line_break);
   assert(restored.async_declaration);
-  assert(restored.ambient == AMBIENT_DECORATORS);
+  assert(restored.ambient == AMBIENT_OPERANDS);
   assert(restored.regexp.mode == REGEXP_V);
   assert(restored.regexp.has_named_capture);
   assert(restored.regexp.has_inner_slash);
@@ -196,6 +196,10 @@ static void long_type_arguments_need_a_closing_angle_in_their_brackets(void) {
     {"<1, a < 2, () => a < 3, [a < 4, a < 5], { b: a < 6 }, a < 7, a < 8] > (b);",
       LESS_THAN},
     {"<{ a: T; b: (c: U) => V; d: [W, X]; e: Y | Z; f: A & B; g: C; h: D }>(x);",
+      COMMITTED_TYPE_ANGLE},
+    {"<'>', a < `>${b}`, a < c<d>, a < /* > */ 3, a < 4, a < 5, a < 6, a < 7] > (b);",
+      LESS_THAN},
+    {"<{ [a < b]: ']' } | `)${T<U>}` | \"}\" | ((c: V) => W /* ; */) | X<Y<Z>> | D>(x);",
       COMMITTED_TYPE_ANGLE}
   };
   ScannerState *scanner = tree_sitter_typescript_external_scanner_create();
@@ -352,19 +356,27 @@ static void test_hex_lookahead_marks_only_the_prefix(void) {
   );
 }
 
-static void identifier_text_reads_past_a_following_multibyte_character(void) {
-  const bool valid[TOKEN_COUNT] = {
-    [IDENTIFIER_TEXT] = true,
-    [IDENTIFIER_END] = true
+static void names_read_past_a_following_multibyte_character(void) {
+  static const struct {
+    enum Token token;
+    enum RegexpMode mode;
+  } names[] = {
+    {IDENTIFIER_TEXT, JAVASCRIPT},
+    {RX_NAME_START, REGEXP_U},
+    {RX_NAME_PART, REGEXP_U}
   };
-  ScannerState state = {0};
-  TestInput input = input_for("a\xa0x");
-  assert(scan(&state, &input.lexer, valid));
-  assert(
-    input.lexer.result_symbol == IDENTIFIER_TEXT &&
-    input.end == 1 &&
-    input.position == 2
-  );
+  for (size_t i = 0; i < LENGTH(names); ++i) {
+    bool valid[TOKEN_COUNT] = {0};
+    valid[names[i].token] = true;
+    ScannerState state = {.regexp.mode = (unsigned char)names[i].mode};
+    TestInput input = input_for("a\xa0x");
+    assert(scan(&state, &input.lexer, valid));
+    assert(
+      input.lexer.result_symbol == names[i].token &&
+      input.end == 1 &&
+      input.position == 2
+    );
+  }
 }
 
 static void block_comment_lookahead_preserves_the_line_break(void) {
@@ -394,21 +406,21 @@ only_the_first_adjacent_comment_reads_the_token_after_the_run(void) {
   assert(second.end == 2 && second.position == 5);
 }
 
-static void regexp_flags_use_ecmascript_identifier_parts(void) {
+static void regexp_names_and_flags_use_ecmascript_identifier_characters(void) {
   assert(identifier_kind(0x0558) == 0);
-  assert(regexp_flag_character(0x0558));
-  assert(regexp_flag_character(0x05c8));
-  assert(!regexp_flag_character(0x05ca));
-  assert(regexp_flag_character('$'));
-  assert(!regexp_flag_character('/'));
+  assert(regexp_identifier_kind(0x0558) == 2);
+  assert(regexp_identifier_kind(0x05c8) == 1);
+  assert(regexp_identifier_kind(0x05ca) == 0);
+  assert(regexp_identifier_kind('$') == 2);
+  assert(regexp_identifier_kind('/') == 0);
 }
 
 int main(void) {
-  regexp_flags_use_ecmascript_identifier_parts();
+  regexp_names_and_flags_use_ecmascript_identifier_characters();
   block_comment_lookahead_preserves_the_line_break();
   only_the_first_adjacent_comment_reads_the_token_after_the_run();
   test_hex_lookahead_marks_only_the_prefix();
-  identifier_text_reads_past_a_following_multibyte_character();
+  names_read_past_a_following_multibyte_character();
   function_and_regexp_context_survive_serialization();
   looking_ahead_marks_only_the_opening_angle();
   unclosed_angles_do_not_start_a_type_argument_list();

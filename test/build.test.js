@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createTreeSitter } from "../scripts/tree-sitter.js";
 import data from "../unicode/properties.json" with { type: "json" };
 import {
   assertLicenses,
@@ -65,42 +66,45 @@ test("grammar names, scopes, paths and file types match the supported languages"
         fileTypes,
       ],
     ),
-    [["typescript", "source.ts", ".", ["ts"]]],
+    [["typescript", "source.typescript", ".", ["ts"]]],
   );
   assert.equal(configuration.grammars[0].highlights, "queries/highlights.scm");
 });
 
-test("TypeScript and ECMAScript regex preserve the UCD identifier property totals", () => {
-  for (const { tables, version, starts, continuations } of [
+test("TypeScript and ECMAScript regex preserve the UCD property totals", () => {
+  for (const { tables, version, sources, totals } of [
     {
       tables: data.languages.typescript,
       version: "15.1.0",
-      starts: 136_967,
-      continuations: 140_108,
+      sources: [
+        "DerivedCoreProperties.txt",
+        "extracted/DerivedGeneralCategory.txt",
+      ],
+      totals: { ID_Continue: 140_108, ID_Start: 136_967, Space_Separator: 17 },
     },
     {
       tables: data.languages.js_regex,
       version: "18.0.0",
-      starts: 158_739,
-      continuations: 162_100,
+      sources: ["DerivedCoreProperties.txt"],
+      totals: { ID_Continue: 162_100, ID_Start: 158_739 },
     },
   ]) {
     assert.equal(tables.version, version);
-    assert.deepEqual(tables.sources, [
-      `https://www.unicode.org/Public/${version}/ucd/DerivedCoreProperties.txt`,
-    ]);
-    for (const { ranges, total } of [
-      { ranges: tables.properties.ID_Start, total: starts },
-      { ranges: tables.properties.ID_Continue, total: continuations },
-    ]) {
+    const ucd = `https://www.unicode.org/Public/${version}/ucd`;
+    assert.deepEqual(
+      tables.sources,
+      sources.map((file) => `${ucd}/${file}`),
+    );
+    assert.deepEqual(Object.keys(tables.properties), Object.keys(totals));
+    for (const [property, total] of Object.entries(totals)) {
       let previous = -2;
       let count = 0;
-      for (const [first, last] of ranges) {
+      for (const [first, last] of tables.properties[property]) {
         assert.ok(first > previous + 1 && first <= last);
         count += last - first + 1;
         previous = last;
       }
-      assert.equal(count, total, version);
+      assert.equal(count, total, `${version} ${property}`);
     }
   }
 });
@@ -154,6 +158,20 @@ test("generation reports stale and missing files without rewriting them", {
     assert.equal(existsSync(join(directory, file)), false);
   }
 });
+
+for (const args of [
+  ["test", "--update"],
+  ["t", "-u"],
+  ["test", "-ru"],
+]) {
+  test(`${args.join(" ")} rejects corpus updates`, () => {
+    using runner = createTreeSitter();
+    assert.throws(
+      () => runner.run(args, { cwd: runner.directory }),
+      /Corpus updates are disabled/,
+    );
+  });
+}
 
 for (const fixture of [
   {

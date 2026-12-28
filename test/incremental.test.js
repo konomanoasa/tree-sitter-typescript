@@ -521,6 +521,23 @@ test("editing a property changes a pattern into a literal and back without losin
   }
 });
 
+test("an edit in an array literal reuses the unchanged elements on both sides", () => {
+  const parser = createParser();
+  const elements = Array.from({ length: 100 }, (_, index) => `[${index}, a]`);
+  const source = `x = [${elements.join(", ")}];`;
+  const original = parser.parse(source);
+  const next = replace(original, source, "[50, a]", "[50, b]");
+  const edited = parser.parse(next, original);
+  const before = original.rootNode.descendantsOfType("array");
+  const after = edited.rootNode.descendantsOfType("array");
+  for (const index of [10, 90])
+    assert.equal(after[index]?.id, before[index]?.id, `element ${index}`);
+  assert.deepEqual(
+    snapshot(edited.rootNode),
+    snapshot(createParser().parse(next).rootNode),
+  );
+});
+
 test("editing a static setter into a method moves the parameter under formal_parameters", () => {
   const parser = createParser();
   let source = "class C { static set value(x: T) {} }";
@@ -976,6 +993,15 @@ test("editing the token after a space, a line break or comments changes the read
     ["x = <readonly const >a;", ">", "T>() => "],
     ["x = <readonly export >a;", ">", "T>() => "],
     ["x = <readonly in >a;", ">", "T>() => "],
+    ["x = [a, { b }] //\n;", ";", "= c;"],
+    ["f([a, { b }]/**/ = c);", "=", "+"],
+    ["[[a]/**/, b] = c;", ", b", "+ b"],
+    ["x = a ? (b): T => (c)\n: U => d;", ": U => d", ""],
+    ["x = a ? (b): T => { c } /**/;", ";", ": d;"],
+    ["x = a ? <V>(b): T => (c) /**/ : U => d;", ": U => d", ": d"],
+    ["x = a ? async (b): T => c //\n;", ";", ": d;"],
+    ["x = a ? <V[]>(b) : T => (c): U => d;", "V[]", "V"],
+    ["x = a ? async <V>(b): T => (c) : U => d;", "V", ""],
   ]) {
     const parser = createParser();
     const tree = parser.parse(source);

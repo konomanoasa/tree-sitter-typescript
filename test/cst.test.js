@@ -224,9 +224,9 @@ test("a leading BOM retains source offsets and an embedded BOM remains string co
   );
 });
 
-test("U+0085 and U+200B separate tokens without ending a return statement or line comment", () => {
+test("TypeScript spaces separate tokens without ending a return statement or line comment", () => {
   const parser = createParser();
-  for (const space of ["\u0085", "\u200B"]) {
+  for (const space of ["\u0085", "\u00A0", "\u200A", "\u200B", "\uFEFF"]) {
     const source = `let${space}q=1; function f(){return${space}123} //a${space}let r=2;`;
     const root = parser.parse(source).rootNode;
     assert.equal(root.hasError, false, source);
@@ -419,7 +419,7 @@ test("invalid UTF-8 triggers recovery where U+FFFD, NUL and isolated surrogates 
   using runner = createTreeSitter();
   const input = join(runner.directory, "source.ts");
   const parser = createParser();
-  const scope = "source.ts";
+  const scope = "source.typescript";
   for (const [before, after] of [
     ["#!a", "b\nx;"],
     ["//", ""],

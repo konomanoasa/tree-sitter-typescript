@@ -1,4 +1,4 @@
-import { regexp, typescript } from "./unicode/characters.js";
+import { typescript } from "./unicode/characters.js";
 import { characterClass } from "./unicode/ranges.js";
 
 const reservedWords = [
@@ -72,25 +72,25 @@ const qualifiedTypeKeywords = [
   "undefined",
 ];
 
-const leadingTypeParameterModifiers = [
+const typeParameterModifiers = [
   "abstract",
   "accessor",
   "async",
   "const",
   "declare",
+  "export",
+  "in",
   "out",
   "override",
   "private",
   "protected",
   "public",
+  "static",
 ];
 
 const typeMemberModifiers = [
-  ...leadingTypeParameterModifiers.filter((word) => word !== "const"),
-  "export",
-  "in",
+  ...typeParameterModifiers.filter((word) => word !== "const"),
   "readonly",
-  "static",
 ];
 
 function openTypeArguments($, undecided) {
@@ -486,22 +486,26 @@ function regexpUnicodeEscapeRules(unicode) {
     hex_digits: () => /[0-9A-Fa-f]+/,
     ...(unicode
       ? {
-          unicode_property_value_expression: ($) =>
-            choice(
+          unicode_property_value_expression: ($) => {
+            const value = (node) =>
+              choice(
+                alias($._property_word, node),
+                alias($._property_with_digits, node),
+              );
+            return choice(
               seq(
-                field("name", $.unicode_property_name),
+                field(
+                  "name",
+                  alias($._property_word, $.public_unicode_property_name),
+                ),
                 "=",
-                $.unicode_property_value,
+                value($.public_unicode_property_value),
               ),
-              $.lone_unicode_property_name_or_value,
-            ),
+              value($.public_lone_unicode_property_name_or_value),
+            );
+          },
           _property_word: () => /[A-Za-z_]+/,
           _property_with_digits: () => /[A-Za-z_]*[0-9][A-Za-z_0-9]*/,
-          unicode_property_name: ($) => $._property_word,
-          unicode_property_value: ($) =>
-            choice($._property_word, $._property_with_digits),
-          lone_unicode_property_name_or_value: ($) =>
-            choice($._property_word, $._property_with_digits),
         }
       : {}),
   };
@@ -608,11 +612,13 @@ function definitions(mode) {
     ...enclosed("group_name", closing(">"), ($) =>
       seq(field("opening", "<"), field("name", $.reg_exp_identifier_name)),
     ),
-    reg_exp_identifier_name: ($) =>
-      choice(
-        $.identifier_text,
-        seq(optional($.identifier_text), repeat1($._escaped_identifier_part)),
-      ),
+    reg_exp_identifier_name: ($) => {
+      const start = alias($._rx_name_start, $.public_identifier_text);
+      return choice(
+        start,
+        seq(optional(start), repeat1($._escaped_identifier_part)),
+      );
+    },
     _escaped_identifier_part: ($) =>
       seq(
         unicode
@@ -621,20 +627,7 @@ function definitions(mode) {
               $._identifier_unicode_escape_sequence,
               $.public_reg_exp_unicode_escape_sequence,
             ),
-        optional(alias($._identifier_part_text, $.public_identifier_text)),
-      ),
-    identifier_text: ($) =>
-      seq(
-        choice($._identifier_start, $._rx_supplementary),
-        optional($._identifier_part_text),
-      ),
-    _identifier_start: () => new RustRegex(identifierCharacters(regexp.start)),
-    _identifier_part_text: ($) =>
-      repeat1(
-        choice(
-          new RustRegex(`${identifierCharacters(regexp.continuation)}+`),
-          $._rx_supplementary,
-        ),
+        optional(alias($._rx_name_part, $.public_identifier_text)),
       ),
     regular_expression_modifiers: () => /[ims]+/,
     ...regexpNumericRules,
@@ -785,19 +778,16 @@ function functionTokens($) {
   ];
 }
 
-const functionBodies = {
-  // Prevent expression reuse while the parentheses may still hold parameters.
-  _group_open: () => "(",
-  _block_contents: ($) => seq($._state_boundary, repeat($._statement)),
+const scopes = {
+  _block_contents: ($) => seq($._state_boundary, repeat($._inner_statement)),
   _scoped_expr: ($) => seq($._state_boundary, $._expr),
   _ended_expr: ($, end = $._end) => seq($._expr, end),
 };
 
 function addScope(name, contents) {
   for (const outer of outerModes)
-    functionBodies[`${name}_from_${outer}`] = ($, end) =>
-      contents($, outer, end);
-  functionBodies[name] = ($) =>
+    scopes[`${name}_from_${outer}`] = ($, end) => contents($, outer, end);
+  scopes[name] = ($) =>
     choice(
       ...outerModes.map((outer) =>
         seq($[`${name}_from_${outer}`], $[`_restore_${outer}`]),
@@ -808,52 +798,63 @@ function addScope(name, contents) {
 addScope("_object_type_scope", ($, outer) =>
   seq("{", $[`_begin_${outer}_to_ordinary`], $._object_type_contents, "}"),
 );
+addScope("_mapped_type_scope", ($, outer) =>
+  seq($[`_open_mapped_type_from_${outer}`], $._mapped_type_contents, "}"),
+);
+for (const outer of outerModes)
+  scopes[`_open_mapped_type_from_${outer}`] = ($) =>
+    seq("{", $[`_begin_${outer}_to_ordinary`], $._mapped_name);
 for (const mode of modes) {
   const kind = functionKind(mode);
-  functionBodies[`_open_${kind}_expression`] = ($) =>
+  scopes[`_open_${kind}_expression`] = ($) =>
     seq(functionHead($, mode), $[`_signature_${mode}`], block($, mode));
-  functionBodies[`${kind}_expression`] = ($) =>
+  scopes[`${kind}_expression`] = ($) =>
     seq($[`_open_${kind}_expression`], $._state_boundary);
   for (const exported of [true, false]) {
     const prefix = exported ? "_exported" : "";
+    scopes[`${prefix}_parameters_${mode}`] = ($) =>
+      scopedParameters($, mode, { exported });
+    scopes[`${prefix}_signature_${mode}`] = ($) =>
+      signature(
+        $,
+        field(
+          "parameters",
+          alias($[`${prefix}_parameters_${mode}`], $.formal_parameters),
+        ),
+      );
     for (const required of [true, false]) {
       const binding = required ? "named" : "optional";
       const name = `${prefix}_${binding}_${kind}_declaration`;
-      functionBodies[`${name}_head`] = ($) =>
+      scopes[`${name}_head`] = ($) =>
         seq(
           functionHead($, mode, { required, declaration: true }),
           $[`${prefix}_signature_${mode}`],
         );
-      functionBodies[name] = ($) =>
+      scopes[name] = ($) =>
         seq($[`${name}_head`], choice(block($, mode), $._semicolon));
     }
   }
-  functionBodies[`_exported_parameters_${mode}`] = ($) =>
-    scopedParameters($, mode, { exported: true });
-  functionBodies[`_parameter_scope_${mode}`] = ($) => parameterScope($, mode);
-  const parameterRule =
-    mode === "ordinary" ? "formal_parameters" : `_parameters_${mode}`;
-  functionBodies[parameterRule] = ($) => scopedParameters($, mode);
-  functionBodies[`_signature_${mode}`] = ($) =>
-    signature($, field("parameters", parameters($, mode)));
-  functionBodies[`_exported_signature_${mode}`] = ($) =>
-    signature(
-      $,
-      field(
-        "parameters",
-        alias($[`_exported_parameters_${mode}`], $.formal_parameters),
-      ),
-    );
-  functionBodies[`_function_tail_${mode}`] = ($) =>
+  scopes[`_parameter_scope_${mode}`] = ($) => parameterScope($, mode);
+  scopes[`_function_tail_${mode}`] = ($) =>
     seq($[`_signature_${mode}`], choice(block($, mode), $._semicolon));
   addScope(`_block_${mode}`, ($, outer) =>
     seq(alias($[`_open_${outer}_to_${mode}`], "{"), $._block_contents, "}"),
   );
 }
 for (const mode of arrows) {
-  for (const arrow of ["arrow", "generic"])
-    functionBodies[`_${arrow}_parameters_${mode}`] = ($) =>
-      scopedParameters($, mode, { arrow });
+  const scope = `_parameter_scope_${mode}`;
+  scopes[`_arrow_parameters_${mode}`] = ($) =>
+    seq(
+      choice(
+        alias($._arrow_parameter_open, "("),
+        seq("(", $._state_boundary, $._arrow_parameters_start),
+      ),
+      $[scope],
+    );
+  scopes[`_generic_parameters_${mode}`] = ($) =>
+    seq("(", $._state_boundary, $._generic_parameters_start, $[scope]);
+  scopes[`_definite_parameters_${mode}`] = ($) =>
+    seq(alias($._definite_parameter_open, "("), $[scope]);
   addScope(`_value_${mode}`, ($, outer, end = $._end) =>
     seq($[`_begin_${outer}_to_${mode}`], $._scoped_expr, end),
   );
@@ -898,33 +899,26 @@ function parameterScope($, mode, { accessor = false, exported = false } = {}) {
   return scoped($, mode, (outer) => seq(contents(outer), ")"));
 }
 
-function scopedParameters(
-  $,
-  mode,
-  { arrow = "", accessor = false, exported = false } = {},
-) {
-  const open = seq("(", $._state_boundary);
+function scopedParameters($, mode, { accessor = false, exported = false }) {
   return seq(
-    arrow
-      ? choice(
-          alias($[`_${arrow}_parameter_open`], "("),
-          seq(open, $[`_${arrow}_parameters_start`]),
-        )
-      : open,
+    "(",
+    $._state_boundary,
     exported || accessor
       ? parameterScope($, mode, { accessor, exported })
       : $[`_parameter_scope_${mode}`],
   );
 }
 
-function parameters($, mode) {
-  return mode === "ordinary"
-    ? $.formal_parameters
-    : alias($[`_parameters_${mode}`], $.formal_parameters);
-}
-
 function arrowTypeParameters($, openAngle) {
   return seq(openAngle, commaList($.type_parameter), ">");
+}
+
+function arrowTail($, parameters) {
+  return seq(
+    field("parameters", alias(parameters, $.formal_parameters)),
+    optional(returnAnnotation($)),
+    alias($._arrow, "=>"),
+  );
 }
 
 function arrowHead($, mode) {
@@ -934,24 +928,27 @@ function arrowHead($, mode) {
       alias(mode === "async" ? $._same_line_arrow : $._arrow, "=>"),
     ),
     seq(
-      choice(
-        seq(
-          field(
-            "type_parameters",
-            alias($[`_arrow_type_parameters_${mode}`], $.type_parameters),
-          ),
-          field(
-            "parameters",
-            alias($[`_generic_parameters_${mode}`], $.formal_parameters),
-          ),
-        ),
-        field(
-          "parameters",
-          alias($[`_arrow_parameters_${mode}`], $.formal_parameters),
-        ),
+      field(
+        "type_parameters",
+        alias($[`_arrow_type_parameters_${mode}`], $.type_parameters),
       ),
-      optional(returnAnnotation($)),
-      alias($._arrow, "=>"),
+      arrowTail($, $[`_generic_parameters_${mode}`]),
+    ),
+    arrowTail($, $[`_arrow_parameters_${mode}`]),
+  );
+}
+
+function asyncArrow($, head) {
+  return seq(alias(choice($._async_modifier, $._async_arrow), "async"), head);
+}
+
+function arrowFunction($, head) {
+  return choice(
+    ...arrows.map((mode) =>
+      seq(
+        $[mode === "async" ? `_async_${head}` : `_${head}`],
+        choice(block($, mode), field("body", $[`_value_${mode}`])),
+      ),
     ),
   );
 }
@@ -1025,13 +1022,14 @@ function nonNull($, base) {
   return seq(field("expression", base), alias($._non_null, "!"));
 }
 
+function typeArgumentField($, rule) {
+  return field("type_arguments", alias(rule, $.type_arguments));
+}
+
 function instantiate($, base) {
   return seq(
     field("expression", base),
-    field(
-      "type_arguments",
-      alias($.instantiation_type_arguments, $.type_arguments),
-    ),
+    typeArgumentField($, $.instantiation_type_arguments),
   );
 }
 
@@ -1062,17 +1060,6 @@ function logicalExpression($, right) {
 
 function assertion(operand, tail) {
   return seq(field("expression", operand), tail);
-}
-
-function conditional($, consequence) {
-  return seq(
-    field("condition", $._binary),
-    $._conditional_start,
-    "?",
-    field("consequence", consequence),
-    ":",
-    field("alternative", $._expr),
-  );
 }
 
 function closedExpressions($, count) {
@@ -1128,20 +1115,6 @@ const expressions = {
     seq($._ended_expr, repeat1(seq(",", $._ended_expr))),
   _literal_expression: ($) =>
     choice($._numeric_literal, $.string, $.boolean, $.null),
-  _primary_expression: ($) =>
-    choice(
-      $._value_identifier,
-      $._private_name,
-      $._literal_expression,
-      $.this,
-      $.regex_literal,
-      $.template_string,
-      $.array,
-      $.object,
-      $.parenthesized_expression,
-      $._function_expression,
-      $.class_expression,
-    ),
   _expr: ($) =>
     choice(
       $._binary,
@@ -1202,9 +1175,18 @@ const expressions = {
   _left_hand_side: ($) => choice($._new, $._call, $._import_target),
   _new: ($) =>
     choice($._member, alias($.new_without_arguments, $.new_expression)),
-  _member: ($) =>
+  _member: ($) => choice($._simple_member, $.array, $.object),
+  _simple_member: ($) =>
     choice(
-      $._primary_expression,
+      $._value_identifier,
+      $._private_name,
+      $._literal_expression,
+      $.this,
+      $.regex_literal,
+      $.template_string,
+      $.parenthesized_expression,
+      $._function_expression,
+      $.class_expression,
       alias($.super_access, $.member_expression),
       $.meta_property,
       $.new_expression,
@@ -1217,7 +1199,6 @@ const expressions = {
     choice(
       $.call_expression,
       alias($.super_call, $.call_expression),
-      alias($._phased_import, $.meta_property),
       $.import_call,
       alias($.call_member, $.member_expression),
       alias($.call_tag, $.tagged_template),
@@ -1225,30 +1206,15 @@ const expressions = {
       alias($.call_instantiation, $.instantiation_expression),
     ),
   _callable: ($) => choice($._member, $._call),
-  _access_target: ($) =>
-    choice(
-      $.member_expression,
-      alias($.super_access, $.member_expression),
-      alias($.call_member, $.member_expression),
-    ),
   _assertion_type: ($) =>
     choice($._open_type, "const", alias($.escaped_const, "const")),
   type_assertion: ($) =>
     seq(
-      alias($._less_than, "<"),
+      alias(choice($._less_than, $._assertion_angle), "<"),
       field("type", $._assertion_type),
       ">",
-      field(
-        "expression",
-        choice(
-          $._unary,
-          alias($._unreachable_arrow_head, $.parenthesized_expression),
-        ),
-      ),
+      field("expression", $._unary),
     ),
-  // Match the lookahead of generic arrow parameters.
-  _unreachable_arrow_head: ($) =>
-    seq(alias($._generic_parameter_open, "("), $._never),
   non_null_expression: ($) => nonNull($, $._member),
   call_non_null: ($) => nonNull($, $._call),
   instantiation_expression: ($) => instantiate($, $._member),
@@ -1302,10 +1268,10 @@ const expressions = {
   },
   assignment_expression: ($) =>
     choice(
+      infix(choice($._left_hand_side, $._destructuring_target), "=", $._expr),
       infix(
         $._left_hand_side,
         choice(
-          "=",
           "+=",
           "-=",
           "*=",
@@ -1324,36 +1290,18 @@ const expressions = {
         ),
         $._expr,
       ),
-      prec.dynamic(1, infix($._destructuring_target, "=", $._expr)),
     ),
   _simple_target: ($) =>
     choice(
-      $._value_identifier,
-      $._private_name,
-      $._literal_expression,
-      $.this,
-      $.regex_literal,
-      $.template_string,
-      $.parenthesized_expression,
-      $._function_expression,
-      $.class_expression,
-      $.meta_property,
-      $.new_expression,
+      $._simple_member,
       alias($.new_without_arguments, $.new_expression),
-      $.tagged_template,
-      alias($.call_tag, $.tagged_template),
-      $.instantiation_expression,
-      alias($.call_instantiation, $.instantiation_expression),
-      $.call_expression,
-      alias($.super_call, $.call_expression),
-      alias($._phased_import, $.meta_property),
-      $.import_call,
-      $._access_target,
-      $.non_null_expression,
-      alias($.call_non_null, $.non_null_expression),
+      $._call,
     ),
   _destructuring_target: ($) =>
-    choice($.assignment_array_pattern, $.assignment_object_pattern),
+    seq(
+      $._pattern_start,
+      choice($.assignment_array_pattern, $.assignment_object_pattern),
+    ),
   _assignment_target: ($) => choice($._simple_target, $._destructuring_target),
   _asserted_target: ($) =>
     choice(
@@ -1365,23 +1313,19 @@ const expressions = {
       alias($.unreachable_yield, $.identifier),
     ),
   // Match the yield lookahead of array and object expressions.
-  unreachable_yield: ($) => seq("yield", $._never),
+  unreachable_yield: ($) => seq("yield", $._unreachable),
   _assignment_element: ($) =>
-    choice(
-      seq(choice($._assignment_target, $._asserted_target), $._end),
-      $.assignment_default,
-    ),
+    choice($._assignment_target, $._asserted_target, $.assignment_default),
   assignment_default: ($) =>
-    prec.dynamic(1, seq(field("left", $._assignment_target), $._default)),
+    seq(field("left", $._assignment_target), $._default),
   assignment_rest: ($) =>
     seq(
       "...",
       field("argument", choice($._assignment_target, $._asserted_target)),
-      $._end,
     ),
   ...enclosed("assignment_array_pattern", "]", ($) =>
     seq(
-      $._open_bracket,
+      "[",
       repeat(seq(optional($._assignment_element), ",")),
       optional(choice($._assignment_element, $.assignment_rest)),
     ),
@@ -1413,12 +1357,18 @@ const expressions = {
       field("value", $._assignment_element),
     ),
   assignment_rest_property: ($) =>
+    seq("...", field("argument", choice($._simple_target, $._asserted_target))),
+  conditional_expression: ($) =>
     seq(
-      "...",
-      field("argument", choice($._simple_target, $._asserted_target)),
-      $._end,
+      field("condition", $._binary),
+      $._conditional_start,
+      "?",
+      field("consequence", $._branch_ended_expr),
+      ":",
+      field("alternative", $._expr),
     ),
-  conditional_expression: ($) => conditional($, $._ended_expr),
+  // Prevent expression reuse while the parentheses may still hold parameters.
+  _group_open: ($) => choice("(", alias($._expression_parenthesis, "(")),
   ...enclosed("parenthesized_expression", ")", ($) =>
     seq($._group_open, $._state_boundary, $._expression),
   ),
@@ -1442,12 +1392,9 @@ const expressions = {
   call_expression: ($) =>
     seq(field("function", $._callable), optional("?."), $._call_arguments),
   _call_arguments: ($) =>
-    choice(
+    seq(
+      optional(field("type_arguments", $.type_arguments)),
       field("arguments", $.arguments),
-      seq(
-        field("type_arguments", $.type_arguments),
-        field("arguments", $.arguments),
-      ),
     ),
   ...enclosed("arguments", ")", ($) =>
     seq("(", $._state_boundary, optional(commaList($._argument))),
@@ -1468,17 +1415,11 @@ const expressions = {
     seq("new", constructorTarget($, $._member), $._call_arguments),
   new_without_arguments: ($) =>
     choice(
-      seq("new", field("constructor", choice($._new, $._super_target))),
+      seq("new", constructorTarget($, $._new)),
       seq(
         "new",
         constructorTarget($, $._member),
-        prec(
-          1,
-          field(
-            "type_arguments",
-            alias($.instantiation_type_arguments, $.type_arguments),
-          ),
-        ),
+        prec(1, typeArgumentField($, $.instantiation_type_arguments)),
       ),
     ),
   _open_meta_property: ($) =>
@@ -1498,7 +1439,8 @@ const expressions = {
         choice("meta", alias($.escaped_meta, "meta"), $._property_identifier),
       ),
     ),
-  meta_property: ($) => seq($._open_meta_property, $._state_boundary),
+  meta_property: ($) =>
+    choice(seq($._open_meta_property, $._state_boundary), $._phased_import),
   _import_target: ($) => alias($._import_before_angle, "import"),
   _phased_import: ($) =>
     prec(
@@ -1541,11 +1483,7 @@ const expressions = {
     ),
   ),
   ...enclosed("array", "]", ($) =>
-    seq(
-      $._open_bracket,
-      repeat(seq(optional($._argument), ",")),
-      optional($._argument),
-    ),
+    seq("[", repeat(seq(optional($._argument), ",")), optional($._argument)),
   ),
   ...enclosed("object", "}", ($) =>
     seq(
@@ -1576,7 +1514,7 @@ const expressions = {
   _property_value: ($) => seq(":", field("value", $._ended_expr)),
   marked_shorthand_default: ($) => seq(markedShorthand($, "left"), $._default),
   // Keep != indivisible.
-  _property_mark: ($) => choice("?", "!", seq("!=", $._never)),
+  _property_mark: ($) => choice("?", "!", seq("!=", $._unreachable)),
   _object_modifier: ($) =>
     choice(
       seq(
@@ -1662,37 +1600,33 @@ function contextName(context, name) {
   return name.startsWith("_") ? `_${context}${name}` : `${context}_${name}`;
 }
 
-function forInitializerRules(rules) {
-  const nodes = [
-    "sequence_expression",
+// Copy the rules that pass their context on to an operand.
+function contextRules(context, rules, { nodes, parts, end }) {
+  const copiedNodes = [
     "assignment_expression",
     "conditional_expression",
     "arrow_function",
-    "yield_expression",
+    ...nodes,
   ];
-  const parts = [
+  const copiedParts = [
     ...arrows.flatMap((mode) => [
       `_value_${mode}`,
       ...outerModes.map((outer) => `_value_${mode}_from_${outer}`),
     ]),
-    "_expression",
     "_expr",
     "_ended_expr",
     "_scoped_expr",
-    "_initializer",
+    ...parts,
   ];
-  const copyName = (name) => contextName("no_in", name);
+  const copyName = (name) => contextName(context, name);
   const copies = {};
-  for (const name of [...nodes, ...parts])
+  for (const name of [...copiedNodes, ...copiedParts])
     copies[copyName(name)] = ($) => {
       const local = Object.create($);
-      for (const part of parts) local[part] = $[copyName(part)];
-      for (const node of nodes) local[node] = alias($[copyName(node)], $[node]);
-      if (name === "conditional_expression")
-        return conditional(local, $._ended_expr);
-      if (name === "_ended_expr" || name.includes("_from_"))
-        return rules[name](local, choice($._end, $._iteration_separator));
-      return rules[name](local);
+      for (const part of copiedParts) local[part] = $[copyName(part)];
+      for (const node of copiedNodes)
+        local[node] = alias($[copyName(node)], $[node]);
+      return rules[name](local, end($));
     };
   return copies;
 }
@@ -1741,29 +1675,11 @@ function typeMember($, operator, right) {
   return seq(operator, field("right", requiredType($, right)));
 }
 
-function typeParameterBody($, name, signature = false) {
-  const constraint = seq(
-    signature ? $._type_list_start : $._type_argument_start,
-    field(
-      "constraint",
-      choice($._list_type, alias($._constraint_type_name, $.type_identifier)),
-    ),
-  );
-  return seq(
-    field("name", choice(name, $._type_keyword_name)),
-    optional(
-      seq(
-        $._extends_keyword,
-        choice(
-          constraint,
-          seq(
-            $._constraint_expression_start,
-            field("constraint", $._power_operand),
-          ),
-        ),
-      ),
-    ),
-    optional(seq($._open_type_default, $._type_end)),
+function declaredTypeName($) {
+  return choice(
+    reserved("contextual_identifier", alias($.identifier, $.type_identifier)),
+    alias($._contextual_identifier, $.type_identifier),
+    $._contextual_type_name,
   );
 }
 
@@ -1974,29 +1890,36 @@ function declarationRules() {
   return rules;
 }
 
+function nonemptyStatements($) {
+  return [
+    $._plain_declaration,
+    $._decorated_declaration,
+    $.statement_block,
+    $.expression_statement,
+    $.return_statement,
+    $.throw_statement,
+    $.if_statement,
+    $.switch_statement,
+    $.while_statement,
+    $.do_statement,
+    $.for_statement,
+    $.for_in_statement,
+    $.for_of_statement,
+    $.break_statement,
+    $.continue_statement,
+    $.labelled_statement,
+    $.try_statement,
+    $.with_statement,
+    $.debugger_statement,
+  ];
+}
+
 const statements = {
-  _statement: ($) =>
+  _statement: ($) => choice(...nonemptyStatements($), $.empty_statement),
+  _inner_statement: ($) =>
     choice(
-      $._plain_declaration,
-      $._decorated_declaration,
-      $.statement_block,
-      $.empty_statement,
-      $.expression_statement,
-      $.return_statement,
-      $.throw_statement,
-      $.if_statement,
-      $.switch_statement,
-      $.while_statement,
-      $.do_statement,
-      $.for_statement,
-      $.for_in_statement,
-      $.for_of_statement,
-      $.break_statement,
-      $.continue_statement,
-      $.labelled_statement,
-      $.try_statement,
-      $.with_statement,
-      $.debugger_statement,
+      ...nonemptyStatements($),
+      alias($._inner_empty_statement, $.empty_statement),
     ),
   _async_declaration_head: ($) =>
     seq(
@@ -2050,18 +1973,12 @@ const statements = {
   heritage_instantiation: ($) =>
     seq(
       field("expression", $._left_hand_side),
-      field(
-        "type_arguments",
-        alias($.heritage_type_arguments, $.type_arguments),
-      ),
+      typeArgumentField($, $.heritage_type_arguments),
     ),
   generic_heritage_type: ($) =>
     seq(
       field("name", $._namespace_name),
-      field(
-        "type_arguments",
-        alias($.heritage_type_arguments, $.type_arguments),
-      ),
+      typeArgumentField($, $.heritage_type_arguments),
     ),
   _global_declaration_body: ($) =>
     seq(
@@ -2135,7 +2052,12 @@ const statements = {
   _decorator: ($) =>
     choice(
       seq($.decorator, $._decorator_end),
-      seq(alias($.super_decorator, $.decorator), $._super_decorator_end),
+      // Recovery can insert one _super_decorator_end without a trace.
+      seq(
+        alias($.super_decorator, $.decorator),
+        $._super_decorator_end,
+        $._super_decorator_end,
+      ),
     ),
   decorator: ($) => seq("@", field("expression", $._left_hand_side)),
   super_decorator: ($) => seq("@", field("expression", $.super)),
@@ -2168,6 +2090,8 @@ const statements = {
     ),
   statement_block: ($) => seq("{", $._block_contents, "}"),
   empty_statement: () => ";",
+  // Recovery would complete a shared rule at the end instead of closing the block.
+  _inner_empty_statement: () => ";",
   expression_statement: ($) =>
     choice(
       seq(
@@ -2279,17 +2203,13 @@ const statements = {
   _accessor_parameters: ($) =>
     scopedParameters($, "ordinary", { accessor: true }),
   _arrow_head: ($) => arrowHead($, "ordinary"),
-  _async_arrow_head: ($) =>
-    seq(alias($._async_modifier, "async"), arrowHead($, "async")),
-  arrow_function: ($) =>
-    choice(
-      ...["ordinary", "async"].map((mode) =>
-        seq(
-          mode === "async" ? $._async_arrow_head : $._arrow_head,
-          choice(block($, mode), field("body", $[`_value_${mode}`])),
-        ),
-      ),
-    ),
+  _async_arrow_head: ($) => asyncArrow($, arrowHead($, "async")),
+  arrow_function: ($) => arrowFunction($, "arrow_head"),
+  // In a true branch, only these heads take a return type without a lookahead.
+  _definite_arrow_head: ($) => arrowTail($, $._definite_parameters_ordinary),
+  _async_definite_arrow_head: ($) =>
+    asyncArrow($, arrowTail($, $._definite_parameters_async)),
+  _definite_arrow: ($) => arrowFunction($, "definite_arrow_head"),
   _class_name: ($) =>
     choice(
       $._binding_identifier,
@@ -2327,12 +2247,7 @@ const statements = {
     seq(
       $._heritage_expression_start,
       field("heritage", $._left_hand_side),
-      optional(
-        field(
-          "type_arguments",
-          alias($.heritage_type_arguments, $.type_arguments),
-        ),
-      ),
+      optional(typeArgumentField($, $.heritage_type_arguments)),
     ),
   ),
   _implements_clause: ($) =>
@@ -2389,10 +2304,10 @@ const statements = {
       seq(
         $._modifier_start,
         choice(
-          ...leadingTypeParameterModifiers.filter((word) => word !== "async"),
+          ...typeParameterModifiers.filter(
+            (word) => word !== "async" && word !== "static",
+          ),
           "default",
-          "export",
-          "in",
         ),
       ),
       seq(
@@ -2508,7 +2423,8 @@ const statements = {
       choice(
         $._statement_argument,
         standaloneDeclare($, "argument"),
-        prec.right(seq($._line_break, optional(";"))),
+        // Recovery can insert one _line_break without a trace.
+        prec.right(seq($._line_break, $._line_break, optional(";"))),
       ),
     ),
   break_statement: ($) => jumpStatement($, "break"),
@@ -2551,7 +2467,7 @@ const statements = {
         $._standalone_declare_start,
         $._using_declaration_start,
       ),
-      $._never,
+      $._unreachable,
     ),
   _for_declaration_keyword: ($) =>
     choice(boundedWord($, choice("var", "let", "const")), $._using_keyword),
@@ -2574,7 +2490,6 @@ const statements = {
       optional(
         field("initializer", choice($._for_declaration, $._for_expression)),
       ),
-
       ";",
     ),
   _for_condition: ($) => seq(optional(field("condition", $._expression)), ";"),
@@ -2608,9 +2523,9 @@ const statements = {
       boundedWord($, "case"),
       field("value", $._expression),
       ":",
-      repeat($._statement),
+      repeat($._inner_statement),
     ),
-  switch_default: ($) => seq("default", ":", repeat($._statement)),
+  switch_default: ($) => seq("default", ":", repeat($._inner_statement)),
   try_statement: ($) =>
     seq(
       "try",
@@ -2660,23 +2575,14 @@ function forDeclaration($, beforeOf) {
 function iterationTarget($, declaration) {
   return field(
     "left",
-    choice(
-      declaration,
-      prec.dynamic(1, $._destructuring_target),
-      $._for_expression,
-    ),
+    choice(declaration, $._destructuring_target, $._for_expression),
   );
 }
 
 const types = {
   _open_type_annotation: ($) => seq(":", $._open_type),
   type_annotation: ($) => seq($._open_type_annotation, $._type_end),
-  _declaration_type_name: ($) =>
-    choice(
-      reserved("contextual_identifier", alias($.identifier, $.type_identifier)),
-      alias($._contextual_identifier, $.type_identifier),
-      $._contextual_type_name,
-    ),
+  _declaration_type_name: declaredTypeName,
   _reference_name: ($) =>
     choice(
       alias($.escaped_contextual_name, $.type_identifier),
@@ -2707,10 +2613,7 @@ const types = {
       ),
       seq(
         $._type_parameter_modifier_start,
-        alias(
-          choice(...leadingTypeParameterModifiers, "static", "in", "export"),
-          $.type_identifier,
-        ),
+        alias(choice(...typeParameterModifiers), $.type_identifier),
       ),
       $.nested_type_identifier,
     ),
@@ -2817,7 +2720,7 @@ const types = {
     ),
   // Keep ** indivisible.
   predefined_type: ($) =>
-    choice("*", seq("**", $._never), "void", ...qualifiedTypeKeywords),
+    choice("*", seq("**", $._unreachable), "void", ...qualifiedTypeKeywords),
   literal_type: ($) =>
     choice(
       $.string,
@@ -2891,7 +2794,7 @@ const types = {
       choice(
         seq(
           field("name", choice($._query_name, $._import_query_name)),
-          optional($._attached_type_argument_field),
+          optional(typeArgumentField($, $.attached_type_arguments)),
         ),
         seq(
           field(
@@ -2902,7 +2805,7 @@ const types = {
             ),
           ),
           ".",
-          choice($._attached_type_argument_field, $._type_end),
+          choice(typeArgumentField($, $.attached_type_arguments), $._type_end),
         ),
       ),
     ),
@@ -2944,7 +2847,12 @@ const types = {
       ")",
     ),
   _import_type_options: ($) =>
-    seq("{", "with", ":", $._attribute_list, optional(","), "}"),
+    seq(
+      "{",
+      scoped($, "ordinary", () => $._import_type_option),
+    ),
+  _import_type_option: ($) =>
+    seq("with", ":", $._attribute_list, optional(","), "}"),
   infer_type: ($) =>
     seq(
       "infer",
@@ -3098,7 +3006,7 @@ const types = {
         seq(
           field("name", $._property_name),
           optional("?"),
-          $._member_signature,
+          $._signature_ordinary,
         ),
         $._type_accessor,
       ),
@@ -3116,11 +3024,9 @@ const types = {
       $._type_accessor,
       block($, "ordinary"),
     ),
-  _member_signature: ($) =>
-    signature($, field("parameters", $.formal_parameters)),
-  call_signature: ($) => $._member_signature,
+  call_signature: ($) => $._signature_ordinary,
   construct_signature: ($) =>
-    seq(alias($._construct_new, "new"), $._member_signature),
+    seq(alias($._construct_new, "new"), $._signature_ordinary),
   _accessor_signature: ($) => signature($, $._accessor_parameters),
   _type_member_modifiers: ($) =>
     choice(
@@ -3148,13 +3054,11 @@ const types = {
       "]",
       optional(field("type", $.type_annotation)),
     ),
-  mapped_type: ($) =>
+  mapped_type: ($) => seq($._mapped_type_start, $._mapped_type_scope),
+  _mapped_type_contents: ($) =>
     seq(
-      $._mapped_type_start,
-      "{",
-      $._mapped_member,
+      $._mapped_member_tail,
       optional(seq(choice(";", $._line_break_asi), $._object_type_contents)),
-      "}",
     ),
   _mapped_name: ($) =>
     choice(
@@ -3170,9 +3074,8 @@ const types = {
         field("name", $._member_type_name),
       ),
     ),
-  _mapped_member: ($) =>
+  _mapped_member_tail: ($) =>
     seq(
-      $._mapped_name,
       $._mapped_source,
       optional($._mapped_optional),
       optional(field("type", $.type_annotation)),
@@ -3189,16 +3092,14 @@ const types = {
     choice(
       seq(
         field("name", choice($._qualified_name, $.import_type)),
-        $._attached_type_argument_field,
+        typeArgumentField($, $.attached_type_arguments),
       ),
       seq(
         field("name", choice($._qualified_name, $._type_keyword_name)),
         ".",
-        choice($._attached_type_argument_field, $._type_end),
+        choice(typeArgumentField($, $.attached_type_arguments), $._type_end),
       ),
     ),
-  _attached_type_argument_field: ($) =>
-    field("type_arguments", alias($.attached_type_arguments, $.type_arguments)),
   _expression_type_list: ($) => commaList($._expression_type_argument),
   _expression_type_argument: ($) =>
     seq($._type_argument_start, $._open_list_type, $._type_end),
@@ -3208,7 +3109,7 @@ const types = {
   attached_type_arguments: ($) =>
     seq(alias($._attached_angle, "<"), optional($._type_argument_list), ">"),
   ...enclosed("type_arguments", ">", ($) =>
-    openTypeArguments($, seq(alias($._angle, "<"), $._never)),
+    openTypeArguments($, seq(alias($._angle, "<"), $._unreachable)),
   ),
   heritage_type_arguments: ($) =>
     seq(openTypeArguments($, alias($._less_than, "<")), ">"),
@@ -3220,11 +3121,12 @@ const types = {
   _signature_type_parameters: ($) =>
     seq(
       alias($._less_than, "<"),
-      optional(commaList(alias($.signature_type_parameter, $.type_parameter))),
-      ">",
+      scoped($, "ordinary", () => $._signature_type_parameter_list),
     ),
+  _signature_type_parameter_list: ($) =>
+    seq(optional(commaList($.type_parameter)), ">"),
   _arrow_type_parameters_ordinary: ($) =>
-    arrowTypeParameters($, alias($._less_than, "<")),
+    arrowTypeParameters($, alias(choice($._less_than, $._arrow_angle), "<")),
   _arrow_type_parameters_async: ($) =>
     arrowTypeParameters(
       $,
@@ -3235,31 +3137,35 @@ const types = {
   _type_parameter_modifier: ($) =>
     choice(
       $._readonly_modifier,
-      seq(
-        $._type_parameter_modifier_prefix,
-        choice(...leadingTypeParameterModifiers, "static", "in", "export"),
-      ),
-    ),
-  signature_type_parameter: ($) =>
-    seq(
-      repeat($._type_parameter_modifier),
-      typeParameterBody($, $._reference_name, true),
+      seq($._type_parameter_modifier_prefix, choice(...typeParameterModifiers)),
     ),
   type_parameter: ($) =>
     seq(repeat($._type_parameter_modifier), $._type_parameter_body),
-  _type_parameter_body: ($) =>
-    typeParameterBody(
-      $,
-      choice(
-        reserved(
-          "contextual_identifier",
-          alias($.identifier, $.type_identifier),
-        ),
-        alias($._contextual_identifier, $.type_identifier),
-        $._contextual_type_name,
-        $._asserts_type_name,
+  _type_parameter_body: ($) => {
+    const type = choice(
+      $._list_type,
+      alias($._constraint_type_name, $.type_identifier),
+    );
+    return seq(
+      field(
+        "name",
+        choice(declaredTypeName($), $._type_keyword_name, $._asserts_type_name),
       ),
-    ),
+      optional(
+        seq(
+          $._extends_keyword,
+          choice(
+            seq($._type_argument_start, field("constraint", type)),
+            seq(
+              $._constraint_expression_start,
+              field("constraint", $._power_operand),
+            ),
+          ),
+        ),
+      ),
+      optional(seq($._open_type_default, $._type_end)),
+    );
+  },
   _open_type_default: ($) => seq("=", field("default", $._open_type)),
   _asserts_type_name: ($) =>
     seq($._asserts_start, alias("asserts", $.type_identifier)),
@@ -3499,6 +3405,8 @@ const modules = {
     seq(boundedWord($, "as"), field("alias", $._export_name)),
 };
 
+const contextual = { ...expressions, ...scopes, ...statements };
+
 export default grammar({
   name: "typescript",
   word: ($) => $.identifier,
@@ -3518,7 +3426,7 @@ export default grammar({
     $._callable,
     $._type_parameter_modifier_prefix,
     $._expr,
-    $._primary_expression,
+    $._simple_member,
     $._literal_expression,
     $._numeric_literal,
     $._decimal_integer,
@@ -3531,7 +3439,6 @@ export default grammar({
     $._union,
     $._intersection,
     $._prefix_type,
-    $._attached_type_argument_field,
     $._plain_declaration,
     $._parameter,
     $._switched_parameter,
@@ -3542,19 +3449,9 @@ export default grammar({
   conflicts: ($) => [
     [$.rx_ordinary_nonempty_class_ranges_no_dash],
     [$.rx_u_nonempty_class_ranges_no_dash],
-    [$.assignment_expression, $._assignment_target],
     [$._update, $.assignment_expression],
     [$._update, $.no_in_assignment_expression],
-    [$._open_assignment_array_pattern, $._open_array],
-    [$._member, $._simple_target],
-    [$._call, $._simple_target],
-    [$._new, $._simple_target],
-    [$._prefix_expression, $._asserted_target],
-    [$._power_base, $._asserted_target],
-    [$._asserted_operand, $._asserted_target],
-    [$._binary, $._asserted_target],
-    [$._call, $._access_target],
-    [$._member, $._access_target],
+    [$._update, $.branch_assignment_expression],
     [
       $._new,
       $.instantiation_expression,
@@ -3574,9 +3471,7 @@ export default grammar({
     [$._identifier_word, $._for_of_iteration],
     [$._identifier_word, $._async_arrow_head],
     [$._group_open, $._arrow_parameters_ordinary],
-    [$._assignment_property, $._open_object],
     [$._identifier, $._value_identifier],
-    [$._open_assignment_object_pattern, $._open_object],
     [$._type_operator_keyword, $._readonly_modifier],
     [$._reference_name, $._value_identifier],
     [$._type_keyword_name, $.predefined_type],
@@ -3601,7 +3496,8 @@ export default grammar({
     $._simple_escape,
     $._conditional_start,
     $._rx_source_character,
-    $._rx_supplementary,
+    $._rx_name_start,
+    $._rx_name_part,
     $._single_string,
     $._double_string,
     $._whitespace,
@@ -3637,8 +3533,12 @@ export default grammar({
     $._state_boundary,
     $._arrow_parameter_open,
     $._arrow_parameters_start,
-    $._generic_parameter_open,
     $._generic_parameters_start,
+    $._definite_parameter_open,
+    $._expression_parenthesis,
+    $._arrow_angle,
+    $._assertion_angle,
+    $._async_arrow,
     $._contextual_name_start,
     $._heritage_name_start,
     $._heritage_expression_start,
@@ -3674,6 +3574,7 @@ export default grammar({
     $._attached_angle,
     $._double_angle_start,
     $._same_line_bracket,
+    $._pattern_start,
     $._postfix_increment,
     $._postfix_decrement,
     $._arrow,
@@ -3797,6 +3698,8 @@ export default grammar({
     _identifier_name: ($) => identifierName($),
     _dotted_identifier_name: ($) => identifierName($, true),
     _semicolon: ($) => choice(";", $._asi),
+    // Recovery can insert one hidden token without a trace, but not two.
+    _unreachable: ($) => seq($._never, $._never),
     _private_name: ($) =>
       choice(
         $.private_identifier,
@@ -3833,15 +3736,24 @@ export default grammar({
     identifier_escape: ($) =>
       seq(alias($._identifier_escape_start, "\\u"), unicodeEscapeBody($)),
     identifier: () => word,
-    ...functionBodies,
+    ...scopes,
     ...declarationRules(),
     ...statements,
     ...expressions,
-    ...forInitializerRules({
-      ...expressions,
-      ...functionBodies,
-      ...statements,
+    ...contextRules("no_in", contextual, {
+      nodes: ["sequence_expression", "yield_expression"],
+      parts: ["_expression", "_initializer"],
+      end: ($) => choice($._end, $._iteration_separator),
     }),
+    ...contextRules(
+      "branch",
+      {
+        ...contextual,
+        arrow_function: ($) =>
+          choice(contextual.arrow_function($), $._definite_arrow),
+      },
+      { nodes: [], parts: [], end: ($) => $._end },
+    ),
     ...modules,
     ...lexical,
     ...regexpRules,
