@@ -60,7 +60,7 @@ test("grammar registrations match the supported languages", () => {
     {
       name: "typescript",
       title: "TypeScript",
-      scope: "source.typescript",
+      scope: "source.ts",
       path: ".",
       "file-types": ["ts"],
       highlights: "queries/highlights.scm",

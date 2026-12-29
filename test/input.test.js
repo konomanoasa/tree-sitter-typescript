@@ -25,7 +25,7 @@ test("invalid UTF-8 triggers recovery where U+FFFD, NUL and isolated surrogates 
   using runner = createTreeSitter();
   const input = join(runner.directory, "source.ts");
   const parser = createParser();
-  const scope = "source.typescript";
+  const scope = "source.ts";
   for (const [before, after] of [
     ["#!a", "b\nx;"],
     ["//", ""],

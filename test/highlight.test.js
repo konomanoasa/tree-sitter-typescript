@@ -241,7 +241,7 @@ test("the CLI selects TypeScript for .ts and highlights type, value and contextu
       "--style",
       "classes",
       "--scope",
-      "source.typescript",
+      "source.ts",
       path,
     ],
     { cwd: runner.directory },
