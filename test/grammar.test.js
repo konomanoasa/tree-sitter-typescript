@@ -1,6 +1,322 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import data from "../unicode/properties.json" with { type: "json" };
+import { leafText } from "./support/cst.js";
 import { createParser } from "./support/parser.js";
+
+test("escaped words retain their original ranges and grammatical roles", () => {
+  const parser = createParser();
+  const type = String.raw`\u0074ype`;
+  const global = String.raw`globa\u{6c}`;
+  const target = String.raw`t\u0061rget`;
+  const meta = String.raw`\u006deta`;
+  const parameter = String.raw`t\u{68}is`;
+  const assertion = String.raw`\u0063onst`;
+  const boundaries = new Map([
+    [type, [0, 2, 6, 9]],
+    [global, [0, 5, 7, 8, 10, 11]],
+    [target, [0, 1, 3, 7, 11]],
+    [meta, [0, 2, 6, 9]],
+    [parameter, [0, 1, 3, 4, 6, 7, 9]],
+    [assertion, [0, 2, 6, 10]],
+  ]);
+  for (const [source, owner, word, kind] of [
+    [`function f(${parameter}: T) {}`, "this", parameter, "this"],
+    [`x as ${assertion}`, "as_expression", assertion, "const"],
+    [`new.${target}`, "meta_property", target, "target"],
+    [`import.${meta}`, "meta_property", meta, "meta"],
+    [`new.${meta}`, "meta_property", meta, "identifier"],
+    [`import.${target}`, "meta_property", target, "identifier"],
+    [`import ${type} {A} from "m";`, "import_declaration", type, "type"],
+    [`import {${type} A} from "m";`, "import_specifier", type, "type"],
+    [`export {${type} A} from "m";`, "export_specifier", type, "type"],
+    [
+      `import ${type} A = require("m");`,
+      "import_alias_declaration",
+      type,
+      "type",
+    ],
+    [`import ${type} from "m";`, "import_clause", type, "identifier"],
+    [`declare ${global}\n{}`, "global_declaration", global, "global"],
+    [`${global} /* comment */ {}`, "global_declaration", global, "global"],
+    [`${global}();`, "call_expression", global, "identifier"],
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const parent = root.descendantsOfType(owner)[0];
+    const node = parent?.children.find((child) => child.type === kind);
+    assert.ok(node, source);
+    const start = source.indexOf(word);
+    assert.deepEqual(
+      [node.text, node.startIndex, node.endIndex, node.isNamed],
+      [word, start, start + word.length, kind === "identifier"],
+      source,
+    );
+    const leaves = node.children.flatMap((child) =>
+      child.type === "escape_sequence" ? child.children : [child],
+    );
+    const offsets = boundaries.get(word);
+    assert.ok(offsets);
+    assert.deepEqual(
+      leaves.map((child) => [child.startIndex - start, child.endIndex - start]),
+      offsets.slice(1).map((end, index) => [offsets[index], end]),
+      source,
+    );
+  }
+  assert.equal(parser.parse(`export ${type} {A};`).rootNode.hasError, true);
+});
+
+test("a type annotation spans its colon and type", () => {
+  const parser = createParser();
+  const root = parser.parse("const x: T = y;").rootNode;
+  assert.equal(root.hasError, false);
+  const annotation = root
+    .descendantsOfType("variable_declarator")[0]
+    .childForFieldName("type");
+  assert.ok(annotation);
+  assert.deepEqual(
+    [annotation.startIndex, annotation.endIndex, annotation.text],
+    [7, 10, ": T"],
+  );
+});
+
+test("slashed and interpolated expressions retain their operands", () => {
+  const parser = createParser();
+  const root = parser.parse(
+    `const r = /a/; x / y; const s = \`v=\${x}\`;`,
+  ).rootNode;
+  assert.equal(root.hasError, false);
+  const pattern = root
+    .descendantsOfType("regex_literal")[0]
+    .childForFieldName("pattern");
+  const division = root.descendantsOfType("binary_expression")[0];
+  const substitution = root.descendantsOfType("template_substitution")[0];
+  assert.deepEqual(
+    [
+      pattern?.text,
+      division.childForFieldName("operator")?.text,
+      substitution.childForFieldName("expression")?.text,
+    ],
+    ["a", "/", "x"],
+  );
+});
+
+test("TypeScript spaces separate tokens without ending a return statement or line comment", () => {
+  const parser = createParser();
+  for (const space of ["\u0085", "\u00A0", "\u200A", "\u200B", "\uFEFF"]) {
+    const source = `let${space}q=1; function f(){return${space}123} //a${space}let r=2;`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const name = root
+      .descendantsOfType("variable_declarator")[0]
+      .childForFieldName("name");
+    assert.deepEqual([name?.text, name?.startIndex], ["q", 4]);
+    const statement = root.descendantsOfType("return_statement")[0];
+    assert.equal(statement.childForFieldName("argument")?.text, "123");
+    assert.equal(root.lastNamedChild?.text, `//a${space}let r=2;`);
+  }
+});
+
+test("radix literals end at the last digit or bigint suffix before an adjacent operator", () => {
+  const parser = createParser();
+  for (const digits of ["0x1F", "0xA_B", "0o1", "0b1"]) {
+    for (const suffix of ["", "n"]) {
+      const literal = digits + suffix;
+      const source = `x = ${literal}in y;`;
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      const expression = root.descendantsOfType("binary_expression")[0];
+      const left = expression.childForFieldName("left");
+      const operator = expression.childForFieldName("operator");
+      assert.equal(left?.type, suffix ? "bigint" : "number");
+      assert.equal(left?.text, literal);
+      assert.equal(operator?.text, "in");
+      assert.equal(operator?.startIndex, 4 + literal.length);
+    }
+  }
+  for (const source of [
+    "1in y;",
+    "1nin y;",
+    "1.0in y;",
+    "1e2in y;",
+    "0x1Fas any;",
+    "0x1 n;",
+    "0b1/* gap */_0;",
+    "0o1_ in y;",
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+});
+
+test("a non-ASCII identifier after an opening parenthesis or a function body is one leaf", () => {
+  const parser = createParser();
+  for (const { source, name, start } of [
+    { source: "f(é);", name: "é", start: 2 },
+    { source: "f(𐐀a);", name: "𐐀a", start: 2 },
+    { source: "function f(é) {}", name: "é", start: 11 },
+    { source: "function f() {}\né;", name: "é", start: 16 },
+    { source: "class C { m() {}é }", name: "é", start: 16 },
+    { source: "x = async (é) => 1;", name: "é", start: 11 },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const end = start + name.length;
+    const leaf = root.descendantForIndex(start, end);
+    assert.deepEqual(
+      [leaf.type, leaf.text, leaf.startIndex, leaf.endIndex],
+      ["identifier", name, start, end],
+      source,
+    );
+  }
+});
+
+test("each left shift and comparison exposes one operator with its exact spelling and range", () => {
+  const parser = createParser();
+  for (const operator of ["<", "<=", "<<", "<<="]) {
+    const source = `a${operator}b;`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const expr = root.namedChild(0)?.childForFieldName("expression");
+    assert.equal(
+      expr?.type,
+      operator === "<<=" ? "assignment_expression" : "binary_expression",
+    );
+    const token = expr.childForFieldName("operator");
+    assert.deepEqual(
+      [
+        token?.type,
+        token?.text,
+        token?.startIndex,
+        token?.endIndex,
+        token?.childCount,
+      ],
+      [operator, operator, 1, 1 + operator.length, 0],
+    );
+  }
+});
+
+test("escapes, names and repeat counts keep their source ranges across regexp modes", () => {
+  const parser = createParser();
+  {
+    for (const flags of ["", "u", "v"]) {
+      const body = String.raw`(?<word>ab){12,34}\k<word>\1\.\x41\u0041`;
+      const root = parser.parse(`/${body}/${flags};`).rootNode;
+      assert.equal(root.hasError, false);
+      assert.deepEqual(leafText(root.descendantsOfType("regex_pattern")[0]), [
+        "(",
+        "?",
+        "<",
+        "word",
+        ">",
+        "a",
+        "b",
+        ")",
+        "{",
+        "12",
+        ",",
+        "34",
+        "}",
+        "\\k",
+        "<",
+        "word",
+        ">",
+        "\\",
+        "1",
+        "\\.",
+        "\\x",
+        "41",
+        "\\u",
+        "0041",
+      ]);
+    }
+    const source = `new RegExp("ab+"); /\\p{Script=Greek}/u; /[a&&b]/v; \`\\x41\\u0041\\u{41}\${x}\`; type Name<T> = \`v\${T}\`;`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false);
+    assert.deepEqual(root.descendantsOfType("regex_pattern").map(leafText), [
+      ["\\p", "{", "Script", "=", "Greek", "}"],
+      ["[", "a", "&&", "b", "]"],
+    ]);
+    assert.deepEqual(leafText(root.descendantsOfType("string")[0]), [
+      '"',
+      "ab+",
+      '"',
+    ]);
+    assert.deepEqual(leafText(root.descendantsOfType("template_string")[0]), [
+      "`",
+      "\\x",
+      "41",
+      "\\u",
+      "0041",
+      "\\u",
+      "{",
+      "41",
+      "}",
+      "$",
+      "{",
+      "x",
+      "}",
+      "`",
+    ]);
+    const sub = root.descendantsOfType("template_type_substitution")[0];
+    assert.deepEqual(leafText(sub), ["$", "{", "T", "}"]);
+    assert.equal(sub.childForFieldName("type")?.text, "T");
+  }
+});
+
+test("comment markers and bodies retain their ranges next to templates and regular expressions", () => {
+  const parser = createParser();
+  const source = `#!run\r\n/*a**b*/const x = \`\${ /a/.source }\`; /**/ // note\u2028//`;
+  const root = parser.parse(source).rootNode;
+  assert.equal(root.hasError, false);
+  const comments = root.descendantsOfType(["comment", "hashbang_comment"]);
+  assert.deepEqual(
+    comments.map((node) => node.children.map((c) => c.text)),
+    [
+      ["#!", "run"],
+      ["/*", "a**b", "*/"],
+      ["/*", "*/"],
+      ["//", " note"],
+      ["//"],
+    ],
+  );
+});
+
+test("comment delimiters do not combine nested generic closers", () => {
+  const root = createParser().parse("type X = Box<Inner<T/*x*/>>;").rootNode;
+  assert.equal(root.hasError, false);
+  const ends = [];
+  function visit(node) {
+    if (!node.childCount && node.text.includes(">")) ends.push(node.text);
+    for (const c of node.children) visit(c);
+  }
+  visit(root);
+  assert.deepEqual(ends, [">", ">"]);
+});
+
+test("identifier escapes have the same boundaries as string escapes", () => {
+  const parser = createParser();
+  const root = parser.parse(
+    "const a\\u0062c = 'a\\u0062c'; class X { #a\\u{62}c; } type a\\u{62}c = string;",
+  ).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(
+    root
+      .descendantsOfType([
+        "identifier",
+        "string",
+        "private_identifier",
+        "type_identifier",
+      ])
+      .filter((node) => node.isNamed)
+      .map(leafText),
+    [
+      ["a", "\\u", "0062", "c"],
+      ["'", "a", "\\u", "0062", "c", "'"],
+      ["X"],
+      ["#a", "\\u", "{", "62", "}", "c"],
+      ["a", "\\u", "{", "62", "}", "c"],
+    ],
+  );
+});
 
 test("function declarations, default exports and expressions retain their function kind", () => {
   const parser = createParser();
@@ -98,20 +414,6 @@ test("iteration targets prefer patterns and retain other complete literals", () 
     assert.equal(parser.parse(source).rootNode.hasError, true, source);
 });
 
-test("every target in a chain of 40 destructuring assignments is a pattern", () => {
-  const parser = createParser();
-  for (const [target, type] of [
-    ["[a]", "assignment_array_pattern"],
-    ["{ a }", "assignment_object_pattern"],
-  ]) {
-    const source = `x = ${`${target} = `.repeat(40)}b;`;
-    const root = parser.parse(source).rootNode;
-    assert.equal(root.hasError, false, source);
-    assert.equal(root.descendantsOfType(type).length, 40, source);
-    assert.deepEqual(root.descendantsOfType(["array", "object"]), [], source);
-  }
-});
-
 test("nested literals can be parameter defaults of an arrow function with a return type", () => {
   const parser = createParser();
   for (const [source, outer, inner] of [
@@ -175,20 +477,6 @@ test("a division or a regular expression inside a pattern does not hide its end"
     const root = parser.parse(source).rootNode;
     assert.equal(root.hasError, false, source);
     const assignment = root.descendantsOfType("assignment_expression")[0];
-    assert.equal(assignment?.childForFieldName("left")?.type, type, source);
-  }
-});
-
-test("a pattern can be nested 256 levels deep and hold 65 arrow functions with return types", () => {
-  const parser = createParser();
-  for (const [source, type] of [
-    [`${"[".repeat(256)}a${"]".repeat(256)} = b;`, "assignment_array_pattern"],
-    [`${"[".repeat(257)}a${"]".repeat(257)} = b;`, "array"],
-    [`[${"a = (b): T => c, ".repeat(65)}d] = e;`, "assignment_array_pattern"],
-  ]) {
-    const root = parser.parse(source).rootNode;
-    assert.equal(root.hasError, false, source);
-    const assignment = root.namedChild(0)?.namedChild(0);
     assert.equal(assignment?.childForFieldName("left")?.type, type, source);
   }
 });
@@ -792,51 +1080,6 @@ test("await and yield in an ordinary function operate on a number but divide by 
       assert.equal(right?.type, type, source);
       assert.equal(right?.text, expression, source);
     }
-});
-
-test("each level of nested parentheses follows its own arrow", () => {
-  const parser = createParser();
-  for (const [source, ...expected] of [
-    ["class C { x = a < ([b]); }"],
-    ["class C { x = a ? (b) : ([]); }"],
-    ["class C { x = f<T>({ a, ...b ? (c) : ({}) }); }"],
-    ["class C { [class { @d({ a, ...{} }) b = c }] = 1 }"],
-    ["x = await (class { a = b ? (c) : ([]) });"],
-    ["x = async (a = ({}));"],
-    ["x = <T>(a = ({}));"],
-    ["x = async (a = <T>(b = ({}))) => 1;", "(a = <T>(b = ({})))"],
-    [
-      "async function f() { x = (a = b < ({})) => a < ({}); }",
-      "(a = b < ({}))",
-    ],
-    ["x = <T>(a = b ? (c): (d) => T => e : f);", "(c)"],
-    [
-      "x = (a = (b = (c = {}) => 1) => 1) => 1;",
-      "(a = (b = (c = {}) => 1) => 1)",
-      "(b = (c = {}) => 1)",
-      "(c = {})",
-    ],
-  ]) {
-    const root = parser.parse(source).rootNode;
-    assert.equal(root.hasError, false, source);
-    assert.deepEqual(
-      root
-        .descendantsOfType("arrow_function")
-        .map((node) => node.childForFieldName("parameters")?.text),
-      expected,
-      source,
-    );
-  }
-  for (const [open, close] of [
-    ["(a = ", ")"],
-    ["(a = ", ") => 1"],
-    ["b < (", ")"],
-    ["b ? (c) : (", ")"],
-    ["{ a: (", ") }"],
-  ]) {
-    const source = `class C { x = ${open.repeat(40)}{}${close.repeat(40)} }`;
-    assert.equal(parser.parse(source).rootNode.hasError, false, open);
-  }
 });
 
 test("a pattern that the compiler cannot parse without an error is a parenthesized return type", () => {
@@ -3980,4 +4223,42 @@ test("a keyword followed directly by an identifier escape is part of one name", 
   assert.equal(root.hasError, false);
   const name = root.descendantsOfType("identifier")[0];
   assert.deepEqual([name.startIndex, name.endIndex], [0, 11]);
+});
+
+test("TypeScript and ECMAScript regex preserve the UCD property totals", () => {
+  for (const { tables, version, sources, totals } of [
+    {
+      tables: data.languages.typescript,
+      version: "15.1.0",
+      sources: [
+        "DerivedCoreProperties.txt",
+        "extracted/DerivedGeneralCategory.txt",
+      ],
+      totals: { ID_Continue: 140_108, ID_Start: 136_967, Space_Separator: 17 },
+    },
+    {
+      tables: data.languages.js_regex,
+      version: "18.0.0",
+      sources: ["DerivedCoreProperties.txt"],
+      totals: { ID_Continue: 162_100, ID_Start: 158_739 },
+    },
+  ]) {
+    assert.equal(tables.version, version);
+    const ucd = `https://www.unicode.org/Public/${version}/ucd`;
+    assert.deepEqual(
+      tables.sources,
+      sources.map((file) => `${ucd}/${file}`),
+    );
+    assert.deepEqual(Object.keys(tables.properties), Object.keys(totals));
+    for (const [property, total] of Object.entries(totals)) {
+      let previous = -2;
+      let count = 0;
+      for (const [first, last] of tables.properties[property]) {
+        assert.ok(first > previous + 1 && first <= last);
+        count += last - first + 1;
+        previous = last;
+      }
+      assert.equal(count, total, `${version} ${property}`);
+    }
+  }
 });

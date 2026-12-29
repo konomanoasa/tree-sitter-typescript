@@ -3,12 +3,11 @@ import { mergeRanges } from "../unicode/ranges.js";
 
 const output = new URL("../unicode/properties.json", import.meta.url);
 
-async function readUcd(source) {
+async function readUcd(source, version) {
   const response = await fetch(source, { signal: AbortSignal.timeout(30_000) });
   if (!response.ok) throw new Error(`${source} returned ${response.status}`);
   const text = await response.text();
   const name = source.split("/").at(-1).slice(0, -4);
-  const [version] = source.match(/\d+\.\d+\.\d+/);
   const header = `# ${name}-${version}.txt`;
   if (!text.startsWith(header) || !/#\s*EOF$/.test(text.trimEnd()))
     throw new Error(`Invalid or incomplete UCD data from ${source}`);
@@ -30,7 +29,9 @@ async function language(version, { spaces = false } = {}) {
   const ucd = `https://www.unicode.org/Public/${version}/ucd`;
   const sources = [`${ucd}/DerivedCoreProperties.txt`];
   if (spaces) sources.push(`${ucd}/extracted/DerivedGeneralCategory.txt`);
-  const [core, categories] = await Promise.all(sources.map(readUcd));
+  const [core, categories] = await Promise.all(
+    sources.map((source) => readUcd(source, version)),
+  );
   const properties = {
     ID_Continue: propertyRanges(core, /^ID_Continue$/),
     ID_Start: propertyRanges(core, /^ID_Start$/),

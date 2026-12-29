@@ -1,8 +1,8 @@
 import Parser from "tree-sitter";
-import typescript from "../../bindings/node/index.js";
+import language from "../../bindings/node/index.js";
 
 export function createParser() {
   const parser = new Parser();
-  parser.setLanguage(typescript);
+  parser.setLanguage(language);
   return parser;
 }

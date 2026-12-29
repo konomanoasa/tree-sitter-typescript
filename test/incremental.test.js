@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { snapshot } from "./support/cst.js";
 import { createParser } from "./support/parser.js";
 
 function point(source, index) {
@@ -22,22 +23,6 @@ function replace(tree, source, before, after) {
     newEndPosition: point(next, newEndIndex),
   });
   return next;
-}
-
-function snapshot(node) {
-  return [
-    node.type,
-    node.isNamed,
-    node.isMissing,
-    node.startIndex,
-    node.endIndex,
-    node.startPosition,
-    node.endPosition,
-    node.children.map((child, index) => [
-      node.fieldNameForChild(index),
-      snapshot(child),
-    ]),
-  ];
 }
 
 for (const { name, source, before, after } of [

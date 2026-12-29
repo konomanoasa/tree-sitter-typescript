@@ -30,10 +30,18 @@ static void counted_free(void *pointer) {
   free(pointer);
 }
 
+#ifdef TREE_SITTER_REUSE_ALLOCATOR
+void *(*ts_current_malloc)(size_t) = limited_malloc;
+void *(*ts_current_calloc)(size_t, size_t) = limited_calloc;
+void *(*ts_current_realloc)(void *, size_t) = limited_realloc;
+void (*ts_current_free)(void *) = counted_free;
+#else
 #define ts_malloc limited_malloc
 #define ts_calloc limited_calloc
 #define ts_realloc limited_realloc
 #define ts_free counted_free
+#endif
+
 #include "../src/scanner.c"
 
 static void function_and_regexp_context_survive_serialization(void) {
