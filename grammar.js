@@ -161,7 +161,6 @@ function unicodeEscapeBody($) {
     seq(
       token.immediate("{"),
       field("value", $.code_point),
-      // Prefer the ordinary closing brace when recovery enables both tokens.
       token.immediate(prec(-1, "}")),
     ),
   );
@@ -1367,7 +1366,6 @@ const expressions = {
       ":",
       field("alternative", $._expr),
     ),
-  // Prevent expression reuse while the parentheses may still hold parameters.
   _group_open: ($) => choice("(", alias($._expression_parenthesis, "(")),
   ...enclosed("parenthesized_expression", ")", ($) =>
     seq($._group_open, $._state_boundary, $._expression),
@@ -1513,7 +1511,6 @@ const expressions = {
     ),
   _property_value: ($) => seq(":", field("value", $._ended_expr)),
   marked_shorthand_default: ($) => seq(markedShorthand($, "left"), $._default),
-  // Keep != indivisible.
   _property_mark: ($) => choice("?", "!", seq("!=", $._unreachable)),
   _object_modifier: ($) =>
     choice(
@@ -1600,7 +1597,6 @@ function contextName(context, name) {
   return name.startsWith("_") ? `_${context}${name}` : `${context}_${name}`;
 }
 
-// Copy the rules that pass their context on to an operand.
 function contextRules(context, rules, { nodes, parts, end }) {
   const copiedNodes = [
     "assignment_expression",
@@ -2052,7 +2048,6 @@ const statements = {
   _decorator: ($) =>
     choice(
       seq($.decorator, $._decorator_end),
-      // Recovery can insert one _super_decorator_end without a trace.
       seq(
         alias($.super_decorator, $.decorator),
         $._super_decorator_end,
@@ -2090,7 +2085,6 @@ const statements = {
     ),
   statement_block: ($) => seq("{", $._block_contents, "}"),
   empty_statement: () => ";",
-  // Recovery would complete a shared rule at the end instead of closing the block.
   _inner_empty_statement: () => ";",
   expression_statement: ($) =>
     choice(
@@ -2205,7 +2199,6 @@ const statements = {
   _arrow_head: ($) => arrowHead($, "ordinary"),
   _async_arrow_head: ($) => asyncArrow($, arrowHead($, "async")),
   arrow_function: ($) => arrowFunction($, "arrow_head"),
-  // In a true branch, only these heads take a return type without a lookahead.
   _definite_arrow_head: ($) => arrowTail($, $._definite_parameters_ordinary),
   _async_definite_arrow_head: ($) =>
     asyncArrow($, arrowTail($, $._definite_parameters_async)),
@@ -2405,7 +2398,6 @@ const statements = {
       ),
     );
   },
-  // Keep the semicolon visible after a closing delimiter during recovery.
   _statement_argument: ($) =>
     seq(
       $._restricted_operand,
@@ -2423,7 +2415,6 @@ const statements = {
       choice(
         $._statement_argument,
         standaloneDeclare($, "argument"),
-        // Recovery can insert one _line_break without a trace.
         prec.right(seq($._line_break, $._line_break, optional(";"))),
       ),
     ),
@@ -2718,7 +2709,6 @@ const types = {
       alias($._asserted_parameter, $.asserts_predicate),
       $.asserts_predicate,
     ),
-  // Keep ** indivisible.
   predefined_type: ($) =>
     choice("*", seq("**", $._unreachable), "void", ...qualifiedTypeKeywords),
   literal_type: ($) =>
@@ -3529,7 +3519,6 @@ export default grammar({
     $._standalone_declare_start,
     $._using_declaration_start,
     ...functionTokens($),
-    // Stop lookahead at this boundary.
     $._state_boundary,
     $._arrow_parameter_open,
     $._arrow_parameters_start,
@@ -3698,7 +3687,7 @@ export default grammar({
     _identifier_name: ($) => identifierName($),
     _dotted_identifier_name: ($) => identifierName($, true),
     _semicolon: ($) => choice(";", $._asi),
-    // Recovery can insert one hidden token without a trace, but not two.
+    // Recovery can silently insert one hidden token, not two.
     _unreachable: ($) => seq($._never, $._never),
     _private_name: ($) =>
       choice(

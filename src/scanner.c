@@ -173,7 +173,6 @@ static inline bool read_identifier(
       if (identifier_kind(c) < minimum) break;
       advance(lexer);
     }
-    // No keyword or operator contains an underscore.
     if (length < 15) word[length++] = c < 128 ? (char)c : '_';
     minimum = 1;
   } while (!at_eof(lexer));
@@ -530,7 +529,7 @@ scan_regexp(RegexpState *regexp, TSLexer *lexer, const bool *valid) {
     scan_brace(lexer, valid);
 }
 
-// Keep in sync with outerModes in grammar.js.
+// Order must match outerModes in grammar.js.
 enum FunctionMode {
   ASYNC_FUNCTION,
   ORDINARY_FUNCTION,
@@ -827,7 +826,7 @@ typedef struct {
   bool layout;
   bool newline;
   bool word;
-  // Includes supplementary characters even without an escape.
+  // Includes unescaped supplementary characters.
   bool escaped;
   bool has_escape;
   bool breaks;
@@ -1004,7 +1003,6 @@ static bool ambient_operand(const ScannerState *scanner, TSLexer *lexer) {
   }
 }
 
-// Whether `await` is an operator only in front of an operand.
 static inline bool operand_decides(const ScannerState *scanner) {
   return scanner->function_mode == MODULE_CONTEXT &&
     scanner->ambient == AMBIENT_OPERANDS;
@@ -1329,9 +1327,7 @@ static bool skip_brackets(
     c = next_significant(lexer, &newline);
     if (c == NEXT_EOF) return false;
     if (c == NEXT_OPERATOR) {
-      // Without parentheses, the word is a type.
       if (last == HEADER) last = OPERAND;
-      // A statement can end in front of the line break.
       if (newline && last == OPERAND) last = UNKNOWN;
       brackets->ambiguous_slash = last == UNKNOWN;
       if (last == UNKNOWN || (last != OPERAND && !skip_regexp(lexer)))
@@ -1385,7 +1381,6 @@ static bool skip_brackets(
       last = brackets->depth == outer ? OPERAND : OPERATOR;
     } else if (is_one_of("([{", c)) {
       char closer = (char)(c + 2);
-      // A type can end in front of parentheses on the next line.
       if (c == '(') closer = last != HEADER ? ')' : newline ? '?' : '(';
       if (!push_bracket(brackets, closer)) return false;
       last = OPERATOR;
@@ -1398,7 +1393,6 @@ static bool skip_brackets(
       last = OPERATOR;
     } else if (!is_one_of(")]}", c)) {
       bool postfix = c == '!' || (is_one_of("+-", c) && take(lexer, c));
-      // The type of an assertion can end with `?` or `*`.
       bool ends = c == '>' ? before != '=' : asserted && is_one_of("?*", c);
       if (newline || !postfix) last = ends ? UNKNOWN : OPERATOR;
     }
@@ -1408,15 +1402,12 @@ static bool skip_brackets(
 
 enum ArrowHead {
   NO_ARROW_HEAD,
-  // A typed arrow function whose body does not end in front of the colon.
   EXPRESSION_HEAD,
   POSSIBLE_ARROW_HEAD,
   ARROW_HEAD,
-  // The first tokens rule out an expression.
   DEFINITE_ARROW_HEAD
 };
 
-// Read up to the first annotation or the closing parenthesis.
 static enum ArrowHead scan_parameters(
   const ScannerState *scanner,
   TSLexer *lexer,
@@ -1482,7 +1473,6 @@ static enum ArrowHead scan_parameters(
           is_one_of("[{@.", lexer->lookahead))
       ) {
         if (is_one_of("@.", lexer->lookahead)) return POSSIBLE_ARROW_HEAD;
-        // The word is an object in front of a subscript.
         if (leading && lexer->lookahead == '[') return NO_ARROW_HEAD;
         *definite |= leading && strcmp(word, "async");
         expected = BINDING;
@@ -1896,7 +1886,6 @@ static inline void cover_token(TSLexer *lexer) {
   if (!next_name(lexer, text, &escaped)) read_punctuation(lexer, text, true);
 }
 
-// Track the first adjacent comment so edits invalidate the preceding token.
 static inline void cover_comment_end(ScannerState *scanner, TSLexer *lexer) {
   bool covered = scanner->comment_covered;
   bool layout = whitespace(lexer->lookahead);
@@ -2106,7 +2095,6 @@ static bool scan_angle(
                                      : LESS_THAN
     );
   }
-  // Both parse paths must depend on the same lookahead.
   if (
     (valid[committed] || (valid[LESS_THAN] && !scanner->types.depth)) &&
     matches_lookahead(scanner, lexer, TYPE_ARGUMENTS, unclosed) &&
@@ -2884,7 +2872,6 @@ static inline bool for_head(const bool *valid) {
   return valid[USING_DECLARATION_START] && !valid[DECLARATION_MODIFIER_START];
 }
 
-// Expressions can start arrow functions, pattern elements cannot.
 static inline bool pattern_element(const bool *valid) {
   return !valid[ARROW_PARAMETER_OPEN];
 }
@@ -3113,7 +3100,6 @@ static inline bool scan_punctuator(
     return index_signature_ahead(scanner, lexer) &&
       emit(lexer, valid, DECLARED_INDEX_BRACKET);
   if (first == '(' && valid[ARROW_PARAMETER_OPEN]) {
-    // Behind `async`, the parentheses of a call are no expression.
     unsigned async = valid[EXPRESSION_PARENTHESIS] ? 0 : ASYNC_HEAD;
     enum ArrowHead head =
       arrow_head(scanner, lexer, head_context(valid) | async);
@@ -3529,7 +3515,6 @@ typedef struct {
 typedef struct {
   Decision *items;
   uint32_t size, capacity;
-  // A nested lookahead reached a limit.
   bool exhausted;
 } Decisions;
 
@@ -3934,7 +3919,6 @@ static bool matches_lookahead(
   return close_lookahead(&parser, run_lookahead(&parser, goal));
 }
 
-// In a true branch, the body has to end in front of the colon.
 static enum ArrowHead typed_arrow(TypeParser *parser, unsigned context) {
   TSLexer *lexer = &parser->lexer;
   if (!run_lookahead(parser, ARROW_RETURN_TYPE)) return NO_ARROW_HEAD;
@@ -4041,7 +4025,6 @@ static bool matches_pattern(
   int32_t opener
 ) {
   bool element = pattern_element(valid);
-  // A literal accepts whatever a pattern accepts.
   if (!element && scanner->types.depth) return false;
   TypeParser parser;
   enum LookaheadGoal goal =
