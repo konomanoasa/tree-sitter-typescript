@@ -3687,7 +3687,6 @@ export default grammar({
     _identifier_name: ($) => identifierName($),
     _dotted_identifier_name: ($) => identifierName($, true),
     _semicolon: ($) => choice(";", $._asi),
-    // Recovery can silently insert one hidden token, not two.
     _unreachable: ($) => seq($._never, $._never),
     _private_name: ($) =>
       choice(
