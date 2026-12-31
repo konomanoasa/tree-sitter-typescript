@@ -1,5 +1,5 @@
 NAME := tree-sitter-typescript
-VERSION := 0.6.1
+VERSION := 0.6.2
 DESCRIPTION := Tree-sitter grammar for TypeScript.
 HOMEPAGE_URL := https://github.com/konomanoasa/tree-sitter-typescript
 
