@@ -1,6 +1,6 @@
 [package]
 name = "konomanoasa-tree-sitter-typescript"
-version = "0.6.2"
+version = "0.6.3"
 description = "Tree-sitter grammar for TypeScript."
 readme = "README.md"
 license = "MIT"
