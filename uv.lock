@@ -307,7 +307,7 @@ wheels = [
 
 [[package]]
 name = "konomanoasa-tree-sitter-typescript"
-version = "0.6.3"
+version = "0.6.4"
 source = { editable = "." }
 
 [package.dev-dependencies]
